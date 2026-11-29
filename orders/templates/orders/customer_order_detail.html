@@ -943,6 +943,59 @@
     }
 }
 
+/* =========================================
+   INVOICE ACTIONS
+========================================= */
+
+.customer-order-invoice-actions {
+    display: grid;
+    gap: 10px;
+    max-width: 260px;
+    margin: 0 0 14px;
+}
+
+.customer-order-invoice-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    width: 100%;
+    padding: 12px 16px;
+    border: 1px solid #E3D8C8;
+    border-radius: 5px;
+    background: #FFFFFF;
+    color: #755B46;
+    font-family: 'Jost', sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+    text-decoration: none;
+    transition: all .25s ease;
+}
+
+.customer-order-invoice-btn:hover {
+    background: #F1EDE5;
+    border-color: #A89580;
+    color: #49382C;
+}
+
+.customer-order-invoice-btn.primary {
+    background: #755B46;
+    border-color: #755B46;
+    color: #FFFFFF;
+}
+
+.customer-order-invoice-btn.primary:hover {
+    background: #49382C;
+    border-color: #49382C;
+    color: #FFFFFF;
+}
+
+@media (max-width: 700px) {
+    .customer-order-invoice-actions {
+        max-width: 100%;
+    }
+}
+
 @media (max-width: 480px) {
     .customer-order-detail {
         padding: 30px 14px 45px;
@@ -1436,6 +1489,30 @@
                 </div>
 
             </section>
+
+
+            <!-- INVOICE ACTIONS -->
+
+            <div class="customer-order-invoice-actions">
+
+                <a
+                    href="{% url 'orders:customer_invoice_preview' order.order_id %}"
+                    class="customer-order-invoice-btn"
+                >
+                    <i class="fa-regular fa-eye"></i>
+                    View Invoice
+                </a>
+
+                <a
+                    href="{% url 'orders:customer_invoice_pdf' order.order_id %}"
+                    class="customer-order-invoice-btn primary"
+                >
+                    <i class="fa-solid fa-download"></i>
+                    Download Invoice
+                </a>
+
+            </div>
+
 
             <!-- CANCEL ORDER / RETURN REQUEST
                  Placed directly below Delivery Address -->

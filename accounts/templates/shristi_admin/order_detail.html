@@ -397,34 +397,85 @@
 
             <!-- PAYMENT INFORMATION -->
 
-            <div class="order-panel">
 
-                <div class="order-panel-header">
-                    <div class="order-panel-icon">
-                        <i class="fa-solid fa-credit-card"></i>
-                    </div>
+<!-- PAYMENT INFORMATION -->
 
-                    <div>
-                        <h2>Payment Information</h2>
-                        <p>Payment method and status</p>
-                    </div>
-                </div>
+<div class="order-panel">
 
-                <div class="order-payment-info">
+    <div class="order-panel-header">
 
-                    <div>
-                        <span>Payment Method</span>
-                        <strong>{{ order.get_payment_method_display }}</strong>
-                    </div>
+        <div class="order-panel-icon">
+            <i class="fa-solid fa-credit-card"></i>
+        </div>
 
-                    <div>
-                        <span>Payment Status</span>
-                        <strong>{{ order.get_payment_status_display }}</strong>
-                    </div>
+        <div>
+            <h2>Payment Information</h2>
+            <p>Payment method and status</p>
+        </div>
 
-                </div>
+    </div>
 
-            </div>
+    <div class="order-payment-info">
+
+        <div>
+            <span>Payment Method</span>
+
+            <strong>
+                {{ order.get_payment_method_display }}
+            </strong>
+        </div>
+
+        <div>
+            <span>Payment Status</span>
+
+            <strong>
+                {{ order.get_payment_status_display }}
+            </strong>
+        </div>
+
+    </div>
+
+    <!-- UPDATE PAYMENT STATUS -->
+
+    <form method="POST" class="order-status-form">
+
+        {% csrf_token %}
+
+        <label for="paymentStatus">
+            Change Payment Status
+        </label>
+
+        <select
+            name="payment_status"
+            id="paymentStatus"
+            required
+        >
+
+            {% for value, label in payment_status_choices %}
+
+                <option
+                    value="{{ value }}"
+                    {% if order.payment_status == value %}selected{% endif %}
+                >
+                    {{ label }}
+                </option>
+
+            {% endfor %}
+
+        </select>
+
+        <button
+            type="submit"
+            class="order-status-btn"
+        >
+            <i class="fa-solid fa-check"></i>
+            Update Payment Status
+        </button>
+
+    </form>
+
+</div>
+
 
             <!-- UPDATE ORDER STATUS -->
 

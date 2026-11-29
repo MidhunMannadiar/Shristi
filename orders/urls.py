@@ -20,11 +20,26 @@ urlpatterns = [
         name="customer_order_detail"
     ),
 
+    # Invoice preview - before generic request URL
+    path(
+        "my-orders/<str:order_id>/invoice/",
+        views.customer_invoice_preview,
+        name="customer_invoice_preview"
+    ),
+
+    path(
+        "my-orders/<str:order_id>/invoice/download/",
+        views.customer_invoice_pdf,
+        name="customer_invoice_pdf"
+    ),
+
+    # Keep this after the invoice preview URL
     path(
         "my-orders/<str:order_id>/<str:request_type>/",
         views.customer_order_request,
         name="customer_order_request"
     ),
+
 
     # ADMIN ORDER URLS
 
@@ -39,5 +54,4 @@ urlpatterns = [
         views.admin_order_detail,
         name="admin_order_detail"
     ),
-
 ]

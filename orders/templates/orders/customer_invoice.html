@@ -1,0 +1,597 @@
+
+{% extends "storefront/base.html" %}
+
+{% block title %}Invoice {{ order.order_id }} | Shristi{% endblock %}
+
+{% block extra_css %}
+<style>
+.invoice-page {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 60px 25px 80px;
+    color: #49382C;
+}
+
+.invoice-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 25px;
+}
+
+.invoice-back {
+    color: #755B46;
+    font-size: 13px;
+    text-decoration: none;
+}
+
+.invoice-download {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    padding: 12px 20px;
+    background: #755B46;
+    color: #FFFFFF;
+    border: 1px solid #755B46;
+    border-radius: 4px;
+    font-size: 12px;
+    text-decoration: none;
+    transition: .2s ease;
+}
+
+.invoice-download:hover {
+    background: #49382C;
+    border-color: #49382C;
+    color: #FFFFFF;
+}
+
+.invoice-document {
+    background: #FFFFFF;
+    border: 1px solid #EAE1D7;
+    padding: 55px;
+    box-shadow: 0 10px 40px rgba(64, 43, 29, .05);
+}
+
+.invoice-heading {
+    display: flex;
+    justify-content: space-between;
+    gap: 25px;
+    padding-bottom: 30px;
+    border-bottom: 1px solid #EAE1D7;
+}
+
+.invoice-brand {
+    color: #755B46;
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 42px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    margin: 0;
+}
+
+.invoice-brand-subtitle {
+    color: #88796D;
+    font-size: 11px;
+    margin-top: 5px;
+}
+
+.invoice-heading-right {
+    text-align: right;
+}
+
+.invoice-heading-right h2 {
+    color: #49382C;
+    font-family: 'Jost', sans-serif;
+    font-size: 18px;
+    font-weight: 500;
+    letter-spacing: 1.5px;
+    margin: 0 0 12px;
+}
+
+.invoice-meta {
+    color: #88796D;
+    font-size: 11px;
+    line-height: 1.9;
+}
+
+.invoice-meta strong {
+    color: #49382C;
+    font-weight: 500;
+}
+
+.invoice-section {
+    margin-top: 35px;
+}
+
+.invoice-section-title {
+    color: #755B46;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    margin: 0 0 15px;
+}
+
+.invoice-customer {
+    color: #88796D;
+    font-size: 12px;
+    line-height: 1.9;
+}
+
+.invoice-customer strong {
+    display: block;
+    color: #49382C;
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 5px;
+}
+
+.invoice-products {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 15px;
+}
+
+.invoice-products th {
+    padding: 14px 12px;
+    background: #755B46;
+    color: #FFFFFF;
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: .5px;
+    text-align: left;
+}
+
+.invoice-products td {
+    padding: 15px 12px;
+    border-bottom: 1px solid #EAE1D7;
+    color: #755B46;
+    font-size: 12px;
+    vertical-align: top;
+}
+
+.invoice-products tbody tr:nth-child(even) {
+    background: #F8F6F1;
+}
+
+.invoice-products .text-right {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.invoice-product-name {
+    color: #49382C;
+    font-weight: 500;
+}
+
+.invoice-product-sku {
+    display: block;
+    color: #9A8C7E;
+    font-size: 10px;
+    margin-top: 5px;
+}
+
+.invoice-summary-wrap {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 30px;
+}
+
+.invoice-summary {
+    width: 330px;
+    max-width: 100%;
+}
+
+.invoice-summary-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 15px;
+    padding: 10px 0;
+    color: #88796D;
+    font-size: 12px;
+}
+
+.invoice-summary-row strong {
+    color: #49382C;
+    font-weight: 500;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.invoice-summary-row.discount strong {
+    color: #347344;
+}
+
+.invoice-summary-row.grand {
+    margin-top: 12px;
+    padding-top: 18px;
+    border-top: 1px solid #E3D8C8;
+    color: #49382C;
+    font-weight: 600;
+}
+
+.invoice-summary-row.grand strong {
+    color: #A45D43;
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 25px;
+    font-weight: 600;
+}
+
+.invoice-payment {
+    margin-top: 35px;
+    padding: 20px;
+    background: #F8F6F1;
+    border: 1px solid #EAE1D7;
+}
+
+.invoice-payment-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 15px;
+    padding: 7px 0;
+    color: #88796D;
+    font-size: 12px;
+}
+
+.invoice-payment-row strong {
+    color: #49382C;
+    font-weight: 500;
+    text-align: right;
+}
+
+.invoice-footer {
+    margin-top: 45px;
+    padding-top: 25px;
+    border-top: 1px solid #EAE1D7;
+    text-align: center;
+    color: #88796D;
+    font-size: 11px;
+    line-height: 1.8;
+}
+
+.invoice-footer strong {
+    display: block;
+    color: #755B46;
+    font-size: 13px;
+    font-weight: 500;
+    margin-bottom: 5px;
+}
+
+@media (max-width: 650px) {
+    .invoice-page {
+        padding: 30px 12px 50px;
+    }
+
+    .invoice-document {
+        padding: 25px 16px;
+    }
+
+    .invoice-heading {
+        flex-direction: column;
+    }
+
+    .invoice-heading-right {
+        text-align: left;
+    }
+
+    .invoice-brand {
+        font-size: 34px;
+    }
+
+    .invoice-products th,
+    .invoice-products td {
+        padding: 10px 6px;
+        font-size: 10px;
+    }
+
+    .invoice-products th {
+        font-size: 9px;
+    }
+
+    .invoice-product-sku {
+        font-size: 9px;
+    }
+
+    .invoice-summary {
+        width: 100%;
+    }
+}
+
+@media print {
+    body {
+        background: #FFFFFF !important;
+    }
+
+    .invoice-page {
+        max-width: none;
+        padding: 0;
+    }
+
+    .invoice-toolbar {
+        display: none !important;
+    }
+
+    .invoice-document {
+        border: none;
+        box-shadow: none;
+        padding: 0;
+    }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+
+<main class="invoice-page">
+
+    <!-- TOOLBAR -->
+
+    <div class="invoice-toolbar">
+
+        <a
+            href="{% url 'orders:customer_order_detail' order.order_id %}"
+            class="invoice-back"
+        >
+            <i class="fa-solid fa-arrow-left"></i>
+            Back to Order
+        </a>
+
+        <a
+            href="{% url 'orders:customer_invoice_pdf' order.order_id %}"
+            class="invoice-download"
+        >
+            <i class="fa-solid fa-download"></i>
+            Download PDF
+        </a>
+
+    </div>
+
+    <!-- INVOICE DOCUMENT -->
+
+    <article class="invoice-document">
+
+        <!-- HEADER -->
+
+        <header class="invoice-heading">
+
+            <div>
+                <h1 class="invoice-brand">
+                    Shristi
+                </h1>
+
+                <div class="invoice-brand-subtitle">
+                    Handcrafted pieces for your home
+                </div>
+            </div>
+
+            <div class="invoice-heading-right">
+
+                <h2>ORDER INVOICE</h2>
+
+                <div class="invoice-meta">
+                    <div>
+                        <strong>Invoice No:</strong>
+                        {{ invoice_number }}
+                    </div>
+
+                    <div>
+                        <strong>Order No:</strong>
+                        {{ order.order_id }}
+                    </div>
+
+                    <div>
+                        <strong>Invoice Date:</strong>
+                        {{ order.order_date|date:"d M Y" }}
+                    </div>
+
+                    <div>
+                        <strong>Order Date:</strong>
+                        {{ order.order_date|date:"d M Y, h:i A" }}
+                    </div>
+                </div>
+
+            </div>
+
+        </header>
+
+        <!-- CUSTOMER DETAILS -->
+
+        <section class="invoice-section">
+
+            <h2 class="invoice-section-title">
+                Bill To
+            </h2>
+
+            <div class="invoice-customer">
+
+                <strong>{{ order.full_name }}</strong>
+
+                <div>{{ order.address_line }}</div>
+
+                {% if order.landmark %}
+                    <div>{{ order.landmark }}</div>
+                {% endif %}
+
+                <div>
+                    {{ order.city }},
+                    {{ order.state }} -
+                    {{ order.pincode }}
+                </div>
+
+                <div>
+                    Phone: {{ order.phone_number }}
+                </div>
+
+            </div>
+
+        </section>
+
+        <!-- ORDER ITEMS -->
+
+        <section class="invoice-section">
+
+            <h2 class="invoice-section-title">
+                Order Items
+            </h2>
+
+            <table class="invoice-products">
+
+                <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th>Qty</th>
+                        <th class="text-right">Unit Price</th>
+                        <th class="text-right">Amount</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for item in order.items.all %}
+
+                        <tr>
+
+                            <td>
+                                <span class="invoice-product-name">
+                                    {{ item.product_name }}
+                                </span>
+
+                                <span class="invoice-product-sku">
+                                    SKU: {{ item.product_sku }}
+                                </span>
+                            </td>
+
+                            <td>
+                                {{ item.quantity }}
+                            </td>
+
+                            <td class="text-right">
+                                ₹{{ item.selling_price|floatformat:2 }}
+                            </td>
+
+                            <td class="text-right">
+                                ₹{{ item.subtotal|floatformat:2 }}
+                            </td>
+
+                        </tr>
+
+                    {% empty %}
+
+                        <tr>
+                            <td colspan="4">
+                                No order items found.
+                            </td>
+                        </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </section>
+
+        <!-- PRICE SUMMARY -->
+
+        <section class="invoice-summary-wrap">
+
+            <div class="invoice-summary">
+
+                <div class="invoice-summary-row">
+                    <span>Original Product Total</span>
+
+                    <strong>
+                        ₹{{ order.original_total|floatformat:2 }}
+                    </strong>
+                </div>
+
+                <div class="invoice-summary-row discount">
+                    <span>Discount</span>
+
+                    <strong>
+                        - ₹{{ order.discount_total|floatformat:2 }}
+                    </strong>
+                </div>
+
+                <div class="invoice-summary-row">
+                    <span>Product Total</span>
+
+                    <strong>
+                        ₹{{ order.product_total|floatformat:2 }}
+                    </strong>
+                </div>
+
+                <div class="invoice-summary-row">
+                    <span>Shipping</span>
+
+                    <strong>
+                        {% if order.shipping_charge == 0 %}
+                            FREE
+                        {% else %}
+                            ₹{{ order.shipping_charge|floatformat:2 }}
+                        {% endif %}
+                    </strong>
+                </div>
+
+                <div class="invoice-summary-row grand">
+                    <span>Grand Total</span>
+
+                    <strong>
+                        ₹{{ order.grand_total|floatformat:2 }}
+                    </strong>
+                </div>
+
+            </div>
+
+        </section>
+
+        <!-- PAYMENT DETAILS -->
+
+        <section class="invoice-payment">
+
+            <h2 class="invoice-section-title">
+                Payment Information
+            </h2>
+
+            <div class="invoice-payment-row">
+                <span>Payment Method</span>
+
+                <strong>
+                    {{ order.get_payment_method_display }}
+                </strong>
+            </div>
+
+            <div class="invoice-payment-row">
+                <span>Payment Status</span>
+
+                <strong>
+                    {{ order.get_payment_status_display }}
+                </strong>
+            </div>
+
+        </section>
+
+        <!-- FOOTER -->
+
+        <footer class="invoice-footer">
+
+            <strong>
+                Thank you for shopping with Shristi.
+            </strong>
+
+            This invoice reflects the order details and prices
+            recorded when the order was placed.
+
+            <br>
+
+            This document is an order invoice and not a payment receipt.
+
+        </footer>
+
+    </article>
+
+</main>
+
+{% endblock %}

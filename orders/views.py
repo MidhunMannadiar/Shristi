@@ -11,6 +11,24 @@ from .models import Order, OrderRequest
 
 from django.db.models import Count, Q
 
+from io import BytesIO
+from html import escape as html_escape
+
+from django.http import HttpResponse
+
+from reportlab.lib import colors
+from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.units import mm
+from reportlab.platypus import (
+    SimpleDocTemplate,
+    Paragraph,
+    Spacer,
+    Table,
+    TableStyle,
+)
+
 # =========================
 # ADMIN ORDER LIST
 # =========================
@@ -82,7 +100,6 @@ def admin_order_detail(request, order_id):
 
         if request_id or decision:
 
-            # Both fields must be provided
             if not request_id or not decision:
 
                 messages.error(
@@ -95,7 +112,6 @@ def admin_order_detail(request, order_id):
                     order_id=order.order_id
                 )
 
-            # Validate decision
             if decision not in ["approve", "reject"]:
 
                 messages.error(
@@ -119,14 +135,11 @@ def admin_order_detail(request, order_id):
 
             with transaction.atomic():
 
-                # Lock the order to prevent concurrent updates
                 locked_order = get_object_or_404(
                     Order.objects.select_for_update(),
                     order_id=order_id
                 )
 
-                # Lock the customer request and ensure it belongs
-                # to this order and is still pending
                 customer_request = get_object_or_404(
                     OrderRequest.objects.select_for_update(),
                     id=request_id,
@@ -262,7 +275,59 @@ def admin_order_detail(request, order_id):
             )
 
         # ---------------------------------
-        # EXISTING ORDER STATUS UPDATE
+        # PAYMENT STATUS UPDATE
+        # ---------------------------------
+
+        if "payment_status" in request.POST:
+
+            new_payment_status = request.POST.get(
+                "payment_status",
+                ""
+            )
+
+            payment_status_choices = dict(
+                Order.PaymentStatus.choices
+            )
+
+            if new_payment_status not in payment_status_choices:
+
+                messages.error(
+                    request,
+                    "Please select a valid payment status."
+                )
+
+            elif order.payment_status == new_payment_status:
+
+                messages.info(
+                    request,
+                    "The payment status is already "
+                    "set to this value."
+                )
+
+            else:
+
+                order.payment_status = new_payment_status
+
+                order.save(
+                    update_fields=[
+                        "payment_status",
+                        "updated_at",
+                    ]
+                )
+
+                messages.success(
+                    request,
+                    "Payment status updated to "
+                    f"{payment_status_choices[new_payment_status]}."
+                )
+
+            return redirect(
+                "orders:admin_order_detail",
+                order_id=order.order_id
+            )
+
+        # ---------------------------------
+        # ORDER STATUS UPDATE
         # ---------------------------------
 
         new_status = request.POST.get(
@@ -285,20 +350,78 @@ def admin_order_detail(request, order_id):
 
         elif order.status == new_status:
 
-            messages.info(
-                request,
-                "The order already has this status."
-            )
+            # If the order is already delivered,
+            # allow COD payment status to be updated
+            # when payment is still pending.
+
+            if (
+                new_status == Order.OrderStatus.DELIVERED
+                and order.payment_method == (
+                    Order.PaymentMethod.CASH_ON_DELIVERY
+                )
+                and order.payment_status == (
+                    Order.PaymentStatus.PENDING
+                )
+            ):
+
+                order.payment_status = (
+                    Order.PaymentStatus.PAID
+                )
+
+                order.save(
+                    update_fields=[
+                        "payment_status",
+                        "updated_at",
+                    ]
+                )
+
+                messages.success(
+                    request,
+                    "Order is already delivered. "
+                    "Payment status updated to Paid."
+                )
+
+            else:
+
+                messages.info(
+                    request,
+                    "The order already has this status."
+                )
 
         else:
 
             order.status = new_status
 
+            update_fields = [
+                "status",
+                "updated_at",
+            ]
+
+            # ---------------------------------
+            # MARK COD PAYMENT AS PAID
+            # WHEN ORDER IS DELIVERED
+            # ---------------------------------
+
+            if (
+                new_status == Order.OrderStatus.DELIVERED
+                and order.payment_method == (
+                    Order.PaymentMethod.CASH_ON_DELIVERY
+                )
+                and order.payment_status == (
+                    Order.PaymentStatus.PENDING
+                )
+            ):
+
+                order.payment_status = (
+                    Order.PaymentStatus.PAID
+                )
+
+                update_fields.append(
+                    "payment_status"
+                )
+
             order.save(
-                update_fields=[
-                    "status",
-                    "updated_at"
-                ]
+                update_fields=update_fields
             )
 
             messages.success(
@@ -317,24 +440,28 @@ def admin_order_detail(request, order_id):
     # =================================
 
     context = {
-    "order": order,
+        "order": order,
 
-    "status_choices": (
-        Order._meta.get_field(
-            "status"
-        ).choices
-    ),
+        "status_choices": (
+            Order._meta.get_field(
+                "status"
+            ).choices
+        ),
 
-    "customer_requests": (
-        order.customer_requests.all()
-    ),
+        "payment_status_choices": (
+            Order.PaymentStatus.choices
+        ),
 
-    "pending_requests": (
-        order.customer_requests.filter(
-            status=OrderRequest.RequestStatus.PENDING
-        )
-    ),
-}
+        "customer_requests": (
+            order.customer_requests.all()
+        ),
+
+        "pending_requests": (
+            order.customer_requests.filter(
+                status=OrderRequest.RequestStatus.PENDING
+            )
+        ),
+    }
 
     return render(
         request,
@@ -690,3 +817,504 @@ def customer_order_request(request, order_id, request_type):
             "custom_reason": custom_reason,
         }
     )
+
+
+# =========================================
+# CUSTOMER INVOICE PREVIEW
+# =========================================
+
+@login_required(login_url="accounts:customer_login")
+def customer_invoice_preview(request, order_id):
+
+    order = get_object_or_404(
+        Order.objects
+        .filter(user=request.user)
+        .prefetch_related("items"),
+        order_id=order_id
+    )
+
+    return render(
+        request,
+        "orders/customer_invoice.html",
+        {
+            "order": order,
+            "invoice_number": f"INV-{order.order_id}",
+        }
+    )
+
+
+# =========================================
+# CUSTOMER INVOICE PDF DOWNLOAD
+# =========================================
+
+@login_required(login_url="accounts:customer_login")
+def customer_invoice_pdf(request, order_id):
+
+    # Only the customer who owns this order
+    # can download its invoice.
+
+    order = get_object_or_404(
+        Order.objects
+        .filter(user=request.user)
+        .prefetch_related("items"),
+        order_id=order_id
+    )
+
+    buffer = BytesIO()
+
+    document = SimpleDocTemplate(
+        buffer,
+        pagesize=A4,
+        rightMargin=18 * mm,
+        leftMargin=18 * mm,
+        topMargin=18 * mm,
+        bottomMargin=18 * mm,
+        title=f"Invoice {order.order_id}",
+        author="Shristi",
+    )
+
+    styles = getSampleStyleSheet()
+
+    brand_style = ParagraphStyle(
+        "ShristiBrand",
+        parent=styles["Title"],
+        fontName="Helvetica-Bold",
+        fontSize=24,
+        leading=28,
+        textColor=colors.HexColor("#755B46"),
+        alignment=TA_LEFT,
+        spaceAfter=4,
+    )
+
+    invoice_title_style = ParagraphStyle(
+        "InvoiceTitle",
+        parent=styles["Heading1"],
+        fontName="Helvetica-Bold",
+        fontSize=18,
+        leading=22,
+        textColor=colors.HexColor("#49382C"),
+        alignment=TA_RIGHT,
+    )
+
+    normal_style = ParagraphStyle(
+        "InvoiceNormal",
+        parent=styles["Normal"],
+        fontName="Helvetica",
+        fontSize=9,
+        leading=14,
+        textColor=colors.HexColor("#49382C"),
+    )
+
+    small_style = ParagraphStyle(
+        "InvoiceSmall",
+        parent=normal_style,
+        fontSize=8,
+        leading=11,
+        textColor=colors.HexColor("#755B46"),
+    )
+
+    heading_style = ParagraphStyle(
+        "InvoiceSectionHeading",
+        parent=styles["Heading2"],
+        fontName="Helvetica-Bold",
+        fontSize=10,
+        leading=14,
+        textColor=colors.HexColor("#755B46"),
+        spaceAfter=6,
+    )
+
+    story = []
+
+    # ---------------------------------
+    # INVOICE HEADER
+    # ---------------------------------
+
+    header_data = [
+        [
+            Paragraph("SHRISTI", brand_style),
+            Paragraph("ORDER INVOICE", invoice_title_style),
+        ],
+        [
+            Paragraph(
+                "Handcrafted pieces for your home",
+                small_style
+            ),
+            Paragraph(
+                f"<b>Invoice No:</b> "
+                f"{html_escape('INV-' + order.order_id)}",
+                normal_style
+            ),
+        ],
+        [
+            Paragraph(
+                " ",
+                normal_style
+            ),
+            Paragraph(
+                f"<b>Order No:</b> "
+                f"{html_escape(order.order_id)}",
+                normal_style
+            ),
+        ],
+        [
+            Paragraph(
+                " ",
+                normal_style
+            ),
+            Paragraph(
+                f"<b>Invoice Date:</b> "
+                f"{order.order_date.strftime('%d %b %Y')}",
+                normal_style
+            ),
+        ],
+    ]
+
+    header_table = Table(
+        header_data,
+        colWidths=[85 * mm, 85 * mm]
+    )
+
+    header_table.setStyle(
+        TableStyle([
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("ALIGN", (1, 0), (1, -1), "RIGHT"),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+        ])
+    )
+
+    story.append(header_table)
+    story.append(Spacer(1, 10 * mm))
+
+    # ---------------------------------
+    # CUSTOMER INFORMATION
+    # ---------------------------------
+
+    story.append(
+        Paragraph("BILL TO", heading_style)
+    )
+
+    customer_address = [
+        f"<b>{html_escape(order.full_name)}</b>",
+        html_escape(order.address_line),
+    ]
+
+    if order.landmark:
+        customer_address.append(
+            html_escape(order.landmark)
+        )
+
+    customer_address.append(
+        html_escape(
+            f"{order.city}, {order.state} - {order.pincode}"
+        )
+    )
+
+    customer_address.append(
+        html_escape(f"Phone: {order.phone_number}")
+    )
+
+    story.append(
+        Paragraph(
+            "<br/>".join(customer_address),
+            normal_style
+        )
+    )
+
+    story.append(Spacer(1, 8 * mm))
+
+    # ---------------------------------
+    # PRODUCT TABLE
+    # ---------------------------------
+
+    story.append(
+        Paragraph("ORDER ITEMS", heading_style)
+    )
+
+    product_data = [
+        [
+            "Product",
+            "SKU",
+            "Qty",
+            "Unit Price",
+            "Amount",
+        ]
+    ]
+
+    for item in order.items.all():
+
+        product_data.append([
+            Paragraph(
+                html_escape(item.product_name),
+                normal_style
+            ),
+            Paragraph(
+                html_escape(item.product_sku or "-"),
+                small_style
+            ),
+            str(item.quantity),
+            f"INR {item.selling_price:.2f}",
+            f"INR {item.subtotal:.2f}",
+        ])
+
+    product_table = Table(
+        product_data,
+        colWidths=[
+            65 * mm,
+            30 * mm,
+            15 * mm,
+            30 * mm,
+            30 * mm,
+        ],
+        repeatRows=1,
+    )
+
+    product_table.setStyle(
+        TableStyle([
+            (
+                "BACKGROUND",
+                (0, 0),
+                (-1, 0),
+                colors.HexColor("#755B46"),
+            ),
+            (
+                "TEXTCOLOR",
+                (0, 0),
+                (-1, 0),
+                colors.white,
+            ),
+            (
+                "FONTNAME",
+                (0, 0),
+                (-1, 0),
+                "Helvetica-Bold",
+            ),
+            (
+                "FONTSIZE",
+                (0, 0),
+                (-1, 0),
+                8,
+            ),
+            (
+                "ALIGN",
+                (2, 0),
+                (-1, -1),
+                "RIGHT",
+            ),
+            (
+                "VALIGN",
+                (0, 0),
+                (-1, -1),
+                "MIDDLE",
+            ),
+            (
+                "GRID",
+                (0, 0),
+                (-1, -1),
+                0.4,
+                colors.HexColor("#EAE1D7"),
+            ),
+            (
+                "ROWBACKGROUNDS",
+                (0, 1),
+                (-1, -1),
+                [
+                    colors.white,
+                    colors.HexColor("#F8F6F1"),
+                ],
+            ),
+            (
+                "LEFTPADDING",
+                (0, 0),
+                (-1, -1),
+                7,
+            ),
+            (
+                "RIGHTPADDING",
+                (0, 0),
+                (-1, -1),
+                7,
+            ),
+            (
+                "TOPPADDING",
+                (0, 0),
+                (-1, -1),
+                8,
+            ),
+            (
+                "BOTTOMPADDING",
+                (0, 0),
+                (-1, -1),
+                8,
+            ),
+        ])
+    )
+
+    story.append(product_table)
+    story.append(Spacer(1, 8 * mm))
+
+    # ---------------------------------
+    # PRICE SUMMARY
+    # ---------------------------------
+
+    summary_data = [
+        [
+            "Original Product Total",
+            f"INR {order.original_total:.2f}",
+        ],
+        [
+            "Discount",
+            f"- INR {order.discount_total:.2f}",
+        ],
+        [
+            "Product Total",
+            f"INR {order.product_total:.2f}",
+        ],
+        [
+            "Shipping",
+            (
+                "FREE"
+                if order.shipping_charge == 0
+                else f"INR {order.shipping_charge:.2f}"
+            ),
+        ],
+        [
+            "Grand Total",
+            f"INR {order.grand_total:.2f}",
+        ],
+    ]
+
+    summary_table = Table(
+        summary_data,
+        colWidths=[65 * mm, 45 * mm],
+        hAlign="RIGHT",
+    )
+
+    summary_table.setStyle(
+        TableStyle([
+            (
+                "ALIGN",
+                (1, 0),
+                (1, -1),
+                "RIGHT",
+            ),
+            (
+                "TEXTCOLOR",
+                (0, 0),
+                (-1, -2),
+                colors.HexColor("#755B46"),
+            ),
+            (
+                "FONTNAME",
+                (0, 0),
+                (-1, -2),
+                "Helvetica",
+            ),
+            (
+                "FONTSIZE",
+                (0, 0),
+                (-1, -2),
+                9,
+            ),
+            (
+                "LINEABOVE",
+                (0, -1),
+                (-1, -1),
+                1,
+                colors.HexColor("#755B46"),
+            ),
+            (
+                "FONTNAME",
+                (0, -1),
+                (-1, -1),
+                "Helvetica-Bold",
+            ),
+            (
+                "FONTSIZE",
+                (0, -1),
+                (-1, -1),
+                11,
+            ),
+            (
+                "TEXTCOLOR",
+                (0, -1),
+                (-1, -1),
+                colors.HexColor("#49382C"),
+            ),
+            (
+                "TOPPADDING",
+                (0, -1),
+                (-1, -1),
+                10,
+            ),
+            (
+                "BOTTOMPADDING",
+                (0, -1),
+                (-1, -1),
+                10,
+            ),
+        ])
+    )
+
+    story.append(summary_table)
+    story.append(Spacer(1, 10 * mm))
+
+    # ---------------------------------
+    # PAYMENT INFORMATION
+    # ---------------------------------
+
+    story.append(
+        Paragraph(
+            f"<b>Payment Method:</b> "
+            f"{html_escape(order.get_payment_method_display())}",
+            normal_style
+        )
+    )
+
+    story.append(
+        Paragraph(
+            f"<b>Payment Status:</b> "
+            f"{html_escape(order.get_payment_status_display())}",
+            normal_style
+        )
+    )
+
+    story.append(Spacer(1, 8 * mm))
+
+    story.append(
+        Paragraph(
+            "Thank you for shopping with Shristi.",
+            heading_style
+        )
+    )
+
+    story.append(
+        Paragraph(
+            "This invoice reflects the order details and prices "
+            "recorded when the order was placed. "
+            "This document is an order invoice and not a payment receipt.",
+            small_style
+        )
+    )
+
+    # ---------------------------------
+    # BUILD PDF
+    # ---------------------------------
+
+    document.build(story)
+
+    pdf = buffer.getvalue()
+    buffer.close()
+
+    response = HttpResponse(
+        pdf,
+        content_type="application/pdf"
+    )
+
+    filename = f"Shristi_Invoice_{order.order_id}.pdf"
+
+    # Download the PDF
+    response["Content-Disposition"] = (
+        f'attachment; filename="{filename}"'
+    )
+
+    return response
