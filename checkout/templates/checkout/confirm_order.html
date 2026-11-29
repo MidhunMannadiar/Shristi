@@ -1,0 +1,901 @@
+
+{% extends "storefront/base.html" %}
+
+{% block title %}Confirm Order | Shristi{% endblock %}
+
+{% block extra_css %}
+<style>
+    .confirm-order-page {
+        max-width: 1100px;
+        margin: 60px auto;
+        padding: 0 24px;
+        color: #49382C;
+    }
+
+    /* Checkout progress */
+
+    .checkout-progress {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 65px;
+    }
+
+    .progress-step {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        color: #A99E93;
+        font-size: 13px;
+        white-space: nowrap;
+    }
+
+    .step-number {
+        width: 30px;
+        height: 30px;
+        border: 1px solid #D8CEC2;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+    }
+
+    .progress-step.completed,
+    .progress-step.active {
+        color: #49382C;
+        font-weight: 600;
+    }
+
+    .progress-step.completed .step-number,
+    .progress-step.active .step-number {
+        background: #49382C;
+        border-color: #49382C;
+        color: #FFFFFF;
+    }
+
+    .progress-line {
+        width: 90px;
+        height: 1px;
+        background: #49382C;
+        margin: 0 20px;
+    }
+
+    .progress-step-link {
+        color: inherit;
+        text-decoration: none;
+    }
+
+    .progress-step-link:hover {
+        color: #49382C;
+    }
+
+    /* Cancel checkout */
+
+    .cancel-checkout-link {
+        display: inline-block;
+        margin-top: 12px;
+        color: #74695F;
+        font-size: 13px;
+        text-decoration: none;
+    }
+
+    .cancel-checkout-link:hover {
+        color: #49382C;
+        text-decoration: underline;
+    }
+
+    /* Heading */
+
+    .confirm-heading {
+        margin-bottom: 35px;
+    }
+
+    .confirm-heading h1 {
+        font-family: "Cormorant Garamond", serif;
+        font-size: 42px;
+        font-weight: 500;
+        margin: 0 0 8px;
+    }
+
+    .confirm-heading p {
+        color: #8B8177;
+        font-size: 14px;
+    }
+
+    /* Cards */
+
+    .confirm-card {
+        border: 1px solid #E5DED5;
+        padding: 25px;
+        margin-bottom: 25px;
+        background: #FFFFFF;
+    }
+
+    .confirm-card h3 {
+        font-size: 15px;
+        margin: 0 0 15px;
+        letter-spacing: 0.5px;
+    }
+
+    .confirm-card p {
+        font-size: 14px;
+        line-height: 1.8;
+        color: #74695F;
+        margin: 0;
+    }
+
+    .confirm-card-link {
+        display: inline-block;
+        margin-top: 12px;
+        color: #49382C;
+        font-size: 13px;
+        text-decoration: underline;
+    }
+
+    /* Product */
+
+    .confirm-product {
+        display: flex;
+        align-items: center;
+        gap: 22px;
+        padding: 20px 0;
+        border-bottom: 1px solid #E5DED5;
+    }
+
+    .confirm-product:last-child {
+        border-bottom: none;
+    }
+
+    .confirm-product-image {
+        width: 105px;
+        height: 115px;
+        object-fit: cover;
+        background: #F5F1EB;
+        flex-shrink: 0;
+    }
+
+    .confirm-product-details {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .confirm-product-details h4 {
+        font-family: "Cormorant Garamond", serif;
+        font-size: 21px;
+        font-weight: 600;
+        margin: 0 0 6px;
+    }
+
+    .confirm-product-description {
+        color: #8B8177;
+        font-size: 12px;
+        line-height: 1.6;
+        margin-bottom: 10px;
+    }
+
+    .confirm-product-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 18px;
+        color: #74695F;
+        font-size: 13px;
+    }
+
+    .confirm-product-price {
+        font-size: 14px;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    /* Order summary */
+
+    .confirm-summary-row {
+        display: flex;
+        justify-content: space-between;
+        gap: 20px;
+        padding: 11px 0;
+        color: #74695F;
+        font-size: 14px;
+    }
+
+    .confirm-summary-row.total {
+        border-top: 1px solid #E5DED5;
+        margin-top: 10px;
+        padding-top: 18px;
+        color: #49382C;
+        font-size: 18px;
+        font-weight: 600;
+    }
+
+    .free-shipping-note {
+        margin-top: 10px;
+        color: #49382C;
+        font-size: 12px;
+    }
+
+    /* Estimated arrival */
+
+    .estimated-arrival-content {
+        display: flex;
+        align-items: flex-start;
+        gap: 15px;
+    }
+
+    .estimated-arrival-icon {
+        font-size: 22px;
+        color: #49382C;
+        flex-shrink: 0;
+    }
+
+    .estimated-arrival-text h4 {
+        font-size: 14px;
+        font-weight: 600;
+        margin: 0 0 6px;
+    }
+
+    .estimated-arrival-text p {
+        font-size: 13px;
+        line-height: 1.7;
+        color: #8B8177;
+        margin: 0;
+    }
+
+    .confirm-notice {
+        margin-top: 25px;
+        padding: 16px;
+        background: #FBF9F6;
+        border: 1px solid #E5DED5;
+        color: #74695F;
+        font-size: 13px;
+        line-height: 1.7;
+    }
+
+    /* Actions */
+
+    .confirm-actions {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 15px;
+        margin-top: 30px;
+        margin-bottom: 40px;
+    }
+
+    .confirm-back-link {
+        color: #49382C;
+        text-decoration: none;
+        font-size: 14px;
+    }
+
+    .confirm-back-link:hover {
+        text-decoration: underline;
+    }
+
+    /* Place order button */
+
+    .place-order-button {
+        position: relative;
+        min-width: 190px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        border: 1px solid #49382C;
+        background: #49382C;
+        color: #FFFFFF;
+        padding: 15px 30px;
+        font-family: "Jost", sans-serif;
+        font-size: 13px;
+        letter-spacing: 0.5px;
+        cursor: pointer;
+        transition:
+            background 0.25s ease,
+            transform 0.25s ease,
+            opacity 0.25s ease;
+    }
+
+    .place-order-button:hover {
+        background: #755B46;
+        border-color: #755B46;
+        transform: translateY(-2px);
+    }
+
+    .place-order-button:active {
+        transform: translateY(0);
+    }
+
+    .place-order-button:disabled {
+        cursor: wait;
+        opacity: 0.8;
+        transform: none;
+    }
+
+    .place-order-button-loading {
+        display: none;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+    }
+
+    .place-order-button.is-loading .place-order-button-text {
+        display: none;
+    }
+
+    .place-order-button.is-loading .place-order-button-loading {
+        display: inline-flex;
+    }
+
+    .place-order-spinner {
+        width: 15px;
+        height: 15px;
+        border: 2px solid rgba(255, 255, 255, 0.35);
+        border-top-color: #FFFFFF;
+        border-radius: 50%;
+        animation: place-order-spin 0.7s linear infinite;
+    }
+
+    /* Processing overlay */
+
+    .order-processing-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 99999;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: rgba(41, 35, 31, 0.58);
+        backdrop-filter: blur(6px);
+        -webkit-backdrop-filter: blur(6px);
+    }
+
+    .order-processing-overlay.show {
+        display: flex;
+    }
+
+    .order-processing-card {
+        width: 100%;
+        max-width: 400px;
+        padding: 45px 32px;
+        background: #F8F6F1;
+        border: 1px solid #E3D8C8;
+        text-align: center;
+        box-shadow: 0 25px 80px rgba(0, 0, 0, 0.15);
+        animation: processing-card-appear 0.35s ease both;
+    }
+
+    .processing-spinner-wrapper {
+        width: 76px;
+        height: 76px;
+        margin: 0 auto 25px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+    }
+
+    .processing-spinner {
+        width: 64px;
+        height: 64px;
+        border: 3px solid #DDE9D8;
+        border-top-color: #3F7948;
+        border-right-color: #78A875;
+        border-radius: 50%;
+        animation: place-order-spin 0.85s linear infinite;
+    }
+
+    .processing-spinner-center {
+        position: absolute;
+        color: #3F7948;
+        font-size: 20px;
+    }
+
+    .order-processing-card h2 {
+        font-family: "Cormorant Garamond", serif;
+        font-size: 34px;
+        font-weight: 500;
+        color: #49382C;
+        margin: 0 0 12px;
+    }
+
+    .order-processing-card p {
+        color: #74695F;
+        font-size: 13px;
+        line-height: 1.8;
+        margin: 0;
+    }
+
+    .processing-secure-note {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 8px;
+        margin-top: 25px;
+        color: #3F7948;
+        font-size: 11px;
+    }
+
+    .processing-secure-note i {
+        font-size: 12px;
+    }
+
+    /* Animations */
+
+    @keyframes place-order-spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    @keyframes processing-card-appear {
+        from {
+            opacity: 0;
+            transform: translateY(18px) scale(0.97);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+    }
+
+    /* Mobile */
+
+    @media (max-width: 600px) {
+        .confirm-order-page {
+            margin: 35px auto;
+            padding: 0 16px;
+        }
+
+        .checkout-progress {
+            margin-bottom: 40px;
+        }
+
+        .progress-step {
+            flex-direction: column;
+            gap: 6px;
+            font-size: 10px;
+        }
+
+        .progress-line {
+            width: 35px;
+            margin: 0 8px;
+        }
+
+        .confirm-heading h1 {
+            font-size: 34px;
+        }
+
+        .confirm-card {
+            padding: 20px;
+        }
+
+        .confirm-product {
+            align-items: flex-start;
+            gap: 14px;
+        }
+
+        .confirm-product-image {
+            width: 78px;
+            height: 90px;
+        }
+
+        .confirm-product-details h4 {
+            font-size: 18px;
+        }
+
+        .confirm-product-meta {
+            gap: 8px;
+            flex-direction: column;
+        }
+
+        .confirm-product-price {
+            font-size: 13px;
+        }
+
+        .confirm-actions {
+            align-items: flex-start;
+            flex-direction: column;
+        }
+
+        .place-order-button {
+            width: 100%;
+        }
+
+        .order-processing-card {
+            padding: 38px 24px;
+        }
+
+        .order-processing-card h2 {
+            font-size: 30px;
+        }
+    }
+
+    /* Accessibility */
+
+    @media (prefers-reduced-motion: reduce) {
+        .place-order-spinner,
+        .processing-spinner,
+        .order-processing-card {
+            animation: none !important;
+        }
+    }
+</style>
+{% endblock %}
+
+
+{% block content %}
+
+<main class="confirm-order-page">
+
+    <!-- CHECKOUT PROGRESS -->
+    <nav class="checkout-progress">
+
+        <a href="{% url 'checkout:address' %}"
+           class="progress-step completed progress-step-link">
+
+            <span class="step-number">
+                <i class="fa-solid fa-check"></i>
+            </span>
+
+            <span>Address</span>
+
+        </a>
+
+        <span class="progress-line"></span>
+
+        <a href="{% url 'checkout:payment' %}"
+           class="progress-step completed progress-step-link">
+
+            <span class="step-number">
+                <i class="fa-solid fa-check"></i>
+            </span>
+
+            <span>Payment</span>
+
+        </a>
+
+        <span class="progress-line"></span>
+
+        <div class="progress-step active">
+
+            <span class="step-number">3</span>
+
+            <span>Confirm Order</span>
+
+        </div>
+
+    </nav>
+
+
+    <!-- PAGE HEADING -->
+    <div class="confirm-heading">
+
+        <h1>Confirm Order</h1>
+
+        <p>
+            Review your order summary, payment, and delivery details.
+        </p>
+
+        <a href="{% url 'checkout:cancel' %}"
+           class="cancel-checkout-link">
+
+            <i class="fa-solid fa-xmark"></i>
+            Cancel Checkout
+
+        </a>
+
+    </div>
+
+
+    <!-- 1. ORDER SUMMARY -->
+    <section class="confirm-card">
+
+        <h3>ORDER SUMMARY</h3>
+
+        <div class="confirm-summary-row">
+            <span>Original Product Total</span>
+            <span>₹{{ original_total|floatformat:2 }}</span>
+        </div>
+
+        <div class="confirm-summary-row">
+            <span>Product Discount</span>
+            <span>- ₹{{ discount_total|floatformat:2 }}</span>
+        </div>
+
+        <div class="confirm-summary-row">
+            <span>Product Total</span>
+            <span>₹{{ product_total|floatformat:2 }}</span>
+        </div>
+
+        <div class="confirm-summary-row">
+            <span>Shipping</span>
+            <span>
+                {% if shipping_charge == 0 %}
+                    FREE
+                {% else %}
+                    ₹{{ shipping_charge|floatformat:2 }}
+                {% endif %}
+            </span>
+        </div>
+
+        <div class="confirm-summary-row total">
+            <span>Grand Total</span>
+            <span>₹{{ grand_total|floatformat:2 }}</span>
+        </div>
+
+        {% if shipping_charge == 0 %}
+
+            <p class="free-shipping-note">
+                <i class="fa-solid fa-check-circle"></i>
+                Your order qualifies for free shipping.
+            </p>
+
+        {% else %}
+
+            <p class="free-shipping-note">
+                Free shipping is available on orders of ₹499 or more.
+            </p>
+
+        {% endif %}
+
+    </section>
+
+
+    <!-- 2. PAYMENT METHOD -->
+    <section class="confirm-card">
+
+        <h3>PAYMENT METHOD</h3>
+
+        <p>
+            <strong>{{ payment_method_label }}</strong>
+        </p>
+
+        <p>
+            You will pay when your order is delivered.
+        </p>
+
+        <a href="{% url 'checkout:payment' %}"
+           class="confirm-card-link">
+            Change Payment
+        </a>
+
+    </section>
+
+
+    <!-- 3. DELIVERY ADDRESS -->
+    <section class="confirm-card">
+
+        <h3>DELIVERY ADDRESS</h3>
+
+        <p>
+            <strong>{{ selected_address.full_name }}</strong>
+        </p>
+
+        <p>{{ selected_address.address_line }}</p>
+
+        {% if selected_address.landmark %}
+            <p>{{ selected_address.landmark }}</p>
+        {% endif %}
+
+        <p>
+            {{ selected_address.city }},
+            {{ selected_address.state }} -
+            {{ selected_address.pincode }}
+        </p>
+
+        <p>{{ selected_address.phone_number }}</p>
+
+        <a href="{% url 'checkout:address' %}"
+           class="confirm-card-link">
+            Change Address
+        </a>
+
+    </section>
+
+
+    <!-- 4. ESTIMATED ARRIVAL -->
+    <section class="confirm-card">
+
+        <h3>ESTIMATED ARRIVAL</h3>
+
+        <div class="estimated-arrival-content">
+
+            <div class="estimated-arrival-icon">
+                <i class="fa-regular fa-calendar-check"></i>
+            </div>
+
+            <div class="estimated-arrival-text">
+
+                <h4>Expected Delivery</h4>
+
+                <p>
+                    Your estimated delivery date will be confirmed
+                    once your order is placed and processed.
+                </p>
+
+            </div>
+
+        </div>
+
+    </section>
+
+
+    <!-- 5. PRODUCT DETAILS -->
+    <section class="confirm-card">
+
+        <h3>YOUR PRODUCTS ({{ cart_items|length }})</h3>
+
+        {% for item in cart_items %}
+
+            <div class="confirm-product">
+
+                {% if item.product.main_image %}
+
+                    <img src="{{ item.product.main_image.url }}"
+                         alt="{{ item.product.name }}"
+                         class="confirm-product-image">
+
+                {% else %}
+
+                    <div class="confirm-product-image"></div>
+
+                {% endif %}
+
+                <div class="confirm-product-details">
+
+                    <h4>{{ item.product.name }}</h4>
+
+                    <div class="confirm-product-description">
+                        {{ item.product.description|truncatechars:100 }}
+                    </div>
+
+                    <div class="confirm-product-meta">
+
+                        <span>
+                            Unit Price:
+                            ₹{{ item.unit_price|floatformat:2 }}
+                        </span>
+
+                        <span>
+                            Quantity: {{ item.quantity }}
+                        </span>
+
+                    </div>
+
+                </div>
+
+                <div class="confirm-product-price">
+                    ₹{{ item.total_price|floatformat:2 }}
+                </div>
+
+            </div>
+
+        {% endfor %}
+
+    </section>
+
+
+    <!-- ACTIONS -->
+    <form method="post"
+          action="{% url 'checkout:confirm' %}"
+          class="confirm-actions"
+          id="place-order-form">
+
+        {% csrf_token %}
+
+        <a href="{% url 'checkout:payment' %}"
+           class="confirm-back-link">
+
+            <i class="fa-solid fa-arrow-left"></i>
+            Back to Payment
+
+        </a>
+
+        <button type="submit"
+                class="place-order-button"
+                id="place-order-button">
+
+            <span class="place-order-button-text">
+                Place Order
+                <i class="fa-solid fa-arrow-right"></i>
+            </span>
+
+            <span class="place-order-button-loading">
+                <span class="place-order-spinner"></span>
+                Placing Order...
+            </span>
+
+        </button>
+
+    </form>
+
+</main>
+
+
+<!-- ORDER PROCESSING OVERLAY -->
+<div class="order-processing-overlay"
+     id="order-processing-overlay"
+     role="status"
+     aria-live="polite"
+     aria-label="Your order is being placed">
+
+    <div class="order-processing-card">
+
+        <div class="processing-spinner-wrapper">
+
+            <div class="processing-spinner"></div>
+
+            <div class="processing-spinner-center">
+                <i class="fa-solid fa-box"></i>
+            </div>
+
+        </div>
+
+        <h2>Placing your order</h2>
+
+        <p>
+            Please wait while we confirm your order.
+            Your Shristi order is being prepared.
+        </p>
+
+        <div class="processing-secure-note">
+
+            <i class="fa-solid fa-lock"></i>
+
+            Secure order processing
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<!-- PLACE ORDER ANIMATION -->
+<script>
+    (function () {
+        const form = document.getElementById(
+            "place-order-form"
+        );
+
+        const button = document.getElementById(
+            "place-order-button"
+        );
+
+        const overlay = document.getElementById(
+            "order-processing-overlay"
+        );
+
+        if (!form || !button || !overlay) {
+            return;
+        }
+
+        let orderSubmitting = false;
+
+        form.addEventListener("submit", function (event) {
+
+            // Prevent accidental duplicate submissions.
+            if (orderSubmitting) {
+                event.preventDefault();
+                return;
+            }
+
+            orderSubmitting = true;
+
+            // Update the button.
+            button.disabled = true;
+            button.classList.add("is-loading");
+
+            // Show the processing animation.
+            overlay.classList.add("show");
+
+            // Prevent scrolling behind the overlay.
+            document.body.style.overflow = "hidden";
+
+        });
+    })();
+</script>
+
+{% endblock %}

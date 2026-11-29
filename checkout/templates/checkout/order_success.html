@@ -1,0 +1,614 @@
+
+{% extends "storefront/base.html" %}
+
+{% block title %}Order Confirmed | Shristi{% endblock %}
+
+{% block extra_css %}
+<style>
+    .order-success-page {
+        min-height: 75vh;
+        padding: 70px 20px 90px;
+        background:
+            radial-gradient(
+                circle at 50% 0%,
+                #EAF4E8 0%,
+                #F8F6F1 42%,
+                #F8F6F1 100%
+            );
+        color: #49382C;
+        overflow: hidden;
+        position: relative;
+    }
+
+    .order-success-content {
+        max-width: 760px;
+        margin: 0 auto;
+        text-align: center;
+        position: relative;
+        z-index: 2;
+    }
+
+    /* Animated success icon */
+
+    .success-icon-wrapper {
+        width: 105px;
+        height: 105px;
+        margin: 0 auto 30px;
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .success-icon-ring {
+        position: absolute;
+        inset: 0;
+        border: 1px solid #A8C9A2;
+        border-radius: 50%;
+        animation: success-ring 1.2s ease-out forwards;
+    }
+
+    .success-icon-ring::before {
+        content: "";
+        position: absolute;
+        inset: 9px;
+        border: 1px solid #D1E3CC;
+        border-radius: 50%;
+    }
+
+    .success-icon {
+        width: 72px;
+        height: 72px;
+        border-radius: 50%;
+        background: #3F7948;
+        color: #FFFFFF;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 30px;
+        box-shadow: 0 12px 30px rgba(63, 121, 72, 0.22);
+        animation: success-pop 0.65s cubic-bezier(.18,.89,.32,1.28) both;
+    }
+
+    .success-icon i {
+        animation: check-appear 0.4s ease 0.3s both;
+    }
+
+    .success-eyebrow {
+        color: #54805A;
+        font-size: 11px;
+        letter-spacing: 3px;
+        text-transform: uppercase;
+        font-weight: 600;
+        margin-bottom: 14px;
+    }
+
+    .order-success-content h1 {
+        font-family: "Cormorant Garamond", serif;
+        font-size: clamp(38px, 6vw, 60px);
+        font-weight: 500;
+        line-height: 1.05;
+        margin: 0 0 18px;
+        color: #49382C;
+    }
+
+    .success-message {
+        max-width: 460px;
+        margin: 0 auto;
+        color: #74695F;
+        font-size: 14px;
+        line-height: 1.9;
+    }
+
+    .success-message strong {
+        color: #3F7948;
+        font-weight: 600;
+    }
+
+    /* Order summary */
+
+    .success-order-card {
+        max-width: 590px;
+        margin: 42px auto 28px;
+        background: rgba(255, 255, 255, 0.92);
+        border: 1px solid #E5DED5;
+        box-shadow: 0 18px 55px rgba(73, 56, 44, 0.06);
+        text-align: left;
+        animation: card-appear 0.7s ease 0.25s both;
+    }
+
+    .success-card-header {
+        padding: 23px 30px;
+        border-bottom: 1px solid #EDE7DF;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 15px;
+    }
+
+    .success-card-header span {
+        font-size: 11px;
+        letter-spacing: 1.8px;
+        text-transform: uppercase;
+        color: #8A7A6C;
+    }
+
+    .success-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 7px 11px;
+        border-radius: 30px;
+        background: #EAF4E8;
+        color: #3F7948;
+        font-size: 11px;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .success-status-dot {
+        width: 6px;
+        height: 6px;
+        background: #4F9258;
+        border-radius: 50%;
+    }
+
+    .success-order-details {
+        padding: 10px 30px 20px;
+    }
+
+    .success-order-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+        padding: 16px 0;
+        border-bottom: 1px solid #F1EDE5;
+        font-size: 13px;
+    }
+
+    .success-order-row:last-child {
+        border-bottom: none;
+    }
+
+    .success-order-row span {
+        color: #8A7A6C;
+    }
+
+    .success-order-row strong {
+        color: #49382C;
+        font-weight: 500;
+        text-align: right;
+        overflow-wrap: anywhere;
+    }
+
+    .success-order-row.order-total {
+        margin-top: 5px;
+        padding-top: 21px;
+        border-top: 1px solid #E5DED5;
+        border-bottom: none;
+    }
+
+    .success-order-row.order-total span {
+        color: #49382C;
+        font-weight: 500;
+    }
+
+    .success-order-row.order-total strong {
+        font-size: 22px;
+        color: #3F7948;
+        font-weight: 600;
+    }
+
+    /* Delivery note */
+
+    .success-delivery-note {
+        max-width: 590px;
+        margin: 0 auto;
+        padding: 18px 22px;
+        display: flex;
+        align-items: flex-start;
+        gap: 14px;
+        background: #F1EDE5;
+        text-align: left;
+        animation: card-appear 0.7s ease 0.4s both;
+    }
+
+    .success-delivery-note i {
+        color: #755B46;
+        font-size: 17px;
+        margin-top: 3px;
+    }
+
+    .success-delivery-note p {
+        margin: 0;
+        color: #74695F;
+        font-size: 12px;
+        line-height: 1.8;
+    }
+
+    .success-delivery-note strong {
+        color: #49382C;
+        font-weight: 600;
+    }
+
+    /* Buttons */
+
+    .success-actions {
+        display: flex;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 35px;
+        animation: card-appear 0.7s ease 0.5s both;
+    }
+
+    .success-link {
+        min-width: 165px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        padding: 15px 24px;
+        border: 1px solid #49382C;
+        background: #49382C;
+        color: #FFFFFF;
+        text-decoration: none;
+        font-size: 12px;
+        letter-spacing: 0.4px;
+        transition: background 0.25s ease,
+                    color 0.25s ease,
+                    transform 0.25s ease;
+    }
+
+    .success-link:hover {
+        background: #755B46;
+        border-color: #755B46;
+        color: #FFFFFF;
+        transform: translateY(-2px);
+    }
+
+    .success-link.secondary {
+        background: transparent;
+        color: #49382C;
+    }
+
+    .success-link.secondary:hover {
+        background: #E3D8C8;
+        border-color: #A89580;
+        color: #49382C;
+    }
+
+    .success-link i {
+        font-size: 12px;
+    }
+
+    .success-bottom-note {
+        margin-top: 30px;
+        color: #A89580;
+        font-size: 11px;
+        letter-spacing: 0.5px;
+        animation: card-appear 0.7s ease 0.6s both;
+    }
+
+    /* Confetti */
+
+    .success-confetti {
+        position: absolute;
+        top: -20px;
+        width: 9px;
+        height: 14px;
+        opacity: 0;
+        pointer-events: none;
+        z-index: 1;
+        animation: confetti-fall var(--fall-duration) ease-in var(--fall-delay) forwards;
+    }
+
+    @keyframes success-pop {
+        0% {
+            transform: scale(0.2);
+            opacity: 0;
+        }
+        70% {
+            transform: scale(1.12);
+        }
+        100% {
+            transform: scale(1);
+            opacity: 1;
+        }
+    }
+
+    @keyframes check-appear {
+        from {
+            opacity: 0;
+            transform: scale(0.5) rotate(-20deg);
+        }
+        to {
+            opacity: 1;
+            transform: scale(1) rotate(0);
+        }
+    }
+
+    @keyframes success-ring {
+        0% {
+            transform: scale(0.7);
+            opacity: 0;
+        }
+        50% {
+            opacity: 1;
+        }
+        100% {
+            transform: scale(1.15);
+            opacity: 0.6;
+        }
+    }
+
+    @keyframes card-appear {
+        from {
+            opacity: 0;
+            transform: translateY(18px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    @keyframes confetti-fall {
+        0% {
+            opacity: 0;
+            transform: translate3d(0, -20px, 0) rotate(0deg);
+        }
+        10% {
+            opacity: 1;
+        }
+        100% {
+            opacity: 0;
+            transform: translate3d(var(--fall-distance), 85vh, 0)
+                       rotate(var(--fall-rotation));
+        }
+    }
+
+    @media (max-width: 600px) {
+        .order-success-page {
+            padding: 50px 16px 65px;
+        }
+
+        .success-icon-wrapper {
+            width: 90px;
+            height: 90px;
+            margin-bottom: 25px;
+        }
+
+        .success-icon {
+            width: 62px;
+            height: 62px;
+            font-size: 26px;
+        }
+
+        .success-card-header {
+            padding: 20px;
+        }
+
+        .success-order-details {
+            padding: 8px 20px 16px;
+        }
+
+        .success-order-row {
+            font-size: 12px;
+            gap: 12px;
+        }
+
+        .success-delivery-note {
+            padding: 16px;
+        }
+
+        .success-actions {
+            flex-direction: column;
+        }
+
+        .success-link {
+            width: 100%;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .success-icon,
+        .success-icon-ring,
+        .success-icon i,
+        .success-order-card,
+        .success-delivery-note,
+        .success-actions,
+        .success-bottom-note,
+        .success-confetti {
+            animation: none !important;
+        }
+
+        .success-icon {
+            opacity: 1;
+            transform: none;
+        }
+    }
+</style>
+{% endblock %}
+
+
+{% block content %}
+
+<main class="order-success-page">
+
+    <div class="order-success-content">
+
+        <div class="success-icon-wrapper">
+            <div class="success-icon-ring"></div>
+
+            <div class="success-icon">
+                <i class="fa-solid fa-check"></i>
+            </div>
+        </div>
+
+        <div class="success-eyebrow">
+            Order Confirmed
+        </div>
+
+        <h1>Something beautiful<br>is on its way.</h1>
+
+        <p class="success-message">
+            Thank you for choosing Shristi.
+            Your order has been placed successfully
+            and we’ll prepare it with
+            <strong>love and care.</strong>
+        </p>
+
+        <section class="success-order-card">
+
+            <div class="success-card-header">
+                <span>Order Summary</span>
+
+                <div class="success-status">
+                    <span class="success-status-dot"></span>
+                    {{ order.get_status_display }}
+                </div>
+            </div>
+
+            <div class="success-order-details">
+
+                <div class="success-order-row">
+                    <span>Order ID</span>
+                    <strong>{{ order.order_id }}</strong>
+                </div>
+
+                <div class="success-order-row">
+                    <span>Payment Method</span>
+                    <strong>{{ order.get_payment_method_display }}</strong>
+                </div>
+
+                <div class="success-order-row">
+                    <span>Payment Status</span>
+                    <strong>{{ order.get_payment_status_display }}</strong>
+                </div>
+
+                <div class="success-order-row order-total">
+                    <span>Total Amount</span>
+                    <strong>₹{{ order.grand_total|floatformat:2 }}</strong>
+                </div>
+
+            </div>
+
+        </section>
+
+        <div class="success-delivery-note">
+            <i class="fa-solid fa-box-open"></i>
+
+            <p>
+                <strong>What happens next?</strong><br>
+                You can view your order details and check its
+                status anytime from your My Orders page.
+            </p>
+        </div>
+
+        <div class="success-actions">
+
+            <a href="{% url 'customer_orders:order_detail' order.order_id %}"
+               class="success-link">
+                View Order
+                <i class="fa-solid fa-arrow-right"></i>
+            </a>
+
+            <a href="{% url 'customer_orders:my_orders' %}"
+               class="success-link secondary">
+                My Orders
+            </a>
+
+            <a href="{% url 'storefront:home' %}"
+               class="success-link secondary">
+                Continue Shopping
+            </a>
+
+        </div>
+
+        <p class="success-bottom-note">
+            MADE WITH CARE · SHR​​ISTI
+        </p>
+
+    </div>
+
+    <div class="success-confetti-container"
+         id="success-confetti-container">
+    </div>
+
+</main>
+
+<script>
+    (function () {
+        const container = document.getElementById(
+            "success-confetti-container"
+        );
+
+        if (!container) {
+            return;
+        }
+
+        // Respect users who prefer reduced motion.
+        if (
+            window.matchMedia(
+                "(prefers-reduced-motion: reduce)"
+            ).matches
+        ) {
+            return;
+        }
+
+        const colors = [
+            "#4F9258",
+            "#8DBB83",
+            "#C4DDBB",
+            "#D9B88F",
+            "#A89580",
+            "#E3D8C8"
+        ];
+
+        const pieces = 55;
+
+        for (let i = 0; i < pieces; i++) {
+            const piece = document.createElement("span");
+
+            piece.className = "success-confetti";
+
+            piece.style.left = Math.random() * 100 + "%";
+            piece.style.backgroundColor =
+                colors[Math.floor(Math.random() * colors.length)];
+
+            piece.style.setProperty(
+                "--fall-delay",
+                Math.random() * 0.8 + "s"
+            );
+
+            piece.style.setProperty(
+                "--fall-duration",
+                Math.random() * 2.5 + 2.5 + "s"
+            );
+
+            piece.style.setProperty(
+                "--fall-distance",
+                (Math.random() * 200 - 100) + "px"
+            );
+
+            piece.style.setProperty(
+                "--fall-rotation",
+                (Math.random() * 900 - 450) + "deg"
+            );
+
+            piece.style.borderRadius =
+                Math.random() > 0.5 ? "50%" : "2px";
+
+            container.appendChild(piece);
+        }
+
+        // Remove confetti after the animation finishes.
+        window.setTimeout(function () {
+            container.innerHTML = "";
+        }, 6000);
+    })();
+</script>
+
+{% endblock %}

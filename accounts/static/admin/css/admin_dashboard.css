@@ -947,3 +947,23 @@ button {
     color: #A34D42;
 
 }
+
+
+
+.order-detail-section {
+    padding: 20px 0;
+    margin-bottom: 20px;
+    border-bottom: 1px solid #e8e1d8;
+}
+
+.order-detail-section p {
+    margin: 8px 0;
+    color: #49382C;
+    line-height: 1.7;
+}
+
+.order-detail-section h3 {
+    margin-top: 20px;
+    color: #49382C;
+    font-size: 20px;
+}

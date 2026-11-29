@@ -1,0 +1,330 @@
+
+{% load static %}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Delivery Address | Shristi</title>
+
+    <link rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=Jost:wght@300;400;500;600&display=swap">
+
+    <link rel="stylesheet"
+          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+
+    <link rel="stylesheet"
+          href="{% static 'storefront/css/notifications.css' %}">
+
+    <link rel="stylesheet"
+          href="{% static 'checkout/css/checkout.css' %}">
+
+    <style>
+        .cancel-checkout-link {
+            color: #74695F;
+            text-decoration: none;
+            font-size: 13px;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            margin-top: 12px;
+        }
+
+        .cancel-checkout-link:hover {
+            color: #49382C;
+            text-decoration: underline;
+        }
+
+        .progress-step-link {
+            text-decoration: none;
+            color: inherit;
+        }
+
+        .progress-step-link:hover {
+            color: #49382C;
+        }
+
+        .progress-step-disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+
+        .checkout-address-card {
+            cursor: pointer;
+        }
+
+        .address-edit-link {
+            display: inline-block;
+            margin: 10px 0 0 12px;
+            color: #49382C;
+            font-size: 12px;
+            text-decoration: underline;
+        }
+    </style>
+</head>
+
+<body>
+
+{% if messages %}
+<div class="notification-container" id="notificationContainer">
+    {% for message in messages %}
+    <div class="notification notification-{{ message.tags }}">
+        <span class="notification-icon">
+            {% if 'success' in message.tags %}
+                <i class="fa-solid fa-circle-check"></i>
+            {% elif 'error' in message.tags %}
+                <i class="fa-solid fa-circle-exclamation"></i>
+            {% elif 'warning' in message.tags %}
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            {% else %}
+                <i class="fa-solid fa-circle-info"></i>
+            {% endif %}
+        </span>
+
+        <span class="notification-text">{{ message }}</span>
+
+        <button type="button"
+                class="notification-close"
+                aria-label="Close notification">
+            &times;
+        </button>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<header class="checkout-header">
+    <a href="{% url 'storefront:home' %}" class="checkout-logo">
+        Shristi
+    </a>
+
+    <div class="checkout-secure">
+        <i class="fa-solid fa-lock"></i>
+        Secure Checkout
+    </div>
+</header>
+
+<main class="checkout-container">
+
+    <nav class="checkout-progress">
+
+        <a href="{% url 'checkout:address' %}"
+           class="progress-step active progress-step-link">
+            <span class="step-number">1</span>
+            <span>Address</span>
+        </a>
+
+        <span class="progress-line"></span>
+
+        {% if selected_address %}
+            <a href="{% url 'checkout:payment' %}"
+               class="progress-step progress-step-link">
+                <span class="step-number">2</span>
+                <span>Payment</span>
+            </a>
+        {% else %}
+            <div class="progress-step progress-step-disabled">
+                <span class="step-number">2</span>
+                <span>Payment</span>
+            </div>
+        {% endif %}
+
+        <span class="progress-line"></span>
+
+        {% if request.session.checkout_payment_method == 'cash_on_delivery' %}
+            <a href="{% url 'checkout:confirm' %}"
+               class="progress-step progress-step-link">
+                <span class="step-number">3</span>
+                <span>Confirm Order</span>
+            </a>
+        {% else %}
+            <div class="progress-step progress-step-disabled">
+                <span class="step-number">3</span>
+                <span>Confirm Order</span>
+            </div>
+        {% endif %}
+
+    </nav>
+
+    <section class="checkout-heading">
+
+        <div>
+            <span class="checkout-eyebrow">DELIVERY DETAILS</span>
+            <h1>Select Delivery Address</h1>
+            <p>Where would you like your Shristi collection delivered?</p>
+
+            <a href="{% url 'checkout:cancel' %}"
+               class="cancel-checkout-link">
+                <i class="fa-solid fa-xmark"></i>
+                Cancel Checkout
+            </a>
+        </div>
+
+        <a href="{% url 'cart:cart_detail' %}" class="back-to-cart">
+            <i class="fa-solid fa-arrow-left"></i>
+            Back to Cart
+        </a>
+
+    </section>
+
+    <form method="POST" class="checkout-address-form">
+        {% csrf_token %}
+
+        <div class="checkout-address-layout">
+
+            <section class="address-selection-section">
+
+                <div class="section-heading">
+                    <h2>Your Saved Addresses</h2>
+
+                    <span>
+                        {{ addresses|length }}
+                        {% if addresses|length == 1 %}Address{% else %}Addresses{% endif %}
+                    </span>
+                </div>
+
+                {% if addresses %}
+
+                    <div class="checkout-address-grid">
+
+                        {% for address in addresses %}
+
+                        <div>
+                            <label class="checkout-address-card
+                                {% if selected_address.id == address.id %}selected{% endif %}">
+
+                                <input
+                                    type="radio"
+                                    name="address_id"
+                                    value="{{ address.id }}"
+                                    {% if selected_address.id == address.id %}checked{% endif %}
+                                    required
+                                >
+
+                                <div class="address-card-content">
+
+                                    <div class="address-card-top">
+
+                                        <div class="address-type">
+                                            {% if address.address_type == "home" %}
+                                                <i class="fa-solid fa-house"></i>
+                                                Home
+                                            {% elif address.address_type == "work" %}
+                                                <i class="fa-solid fa-briefcase"></i>
+                                                Work
+                                            {% else %}
+                                                <i class="fa-solid fa-location-dot"></i>
+                                                {{ address.address_type|title }}
+                                            {% endif %}
+                                        </div>
+
+                                        {% if address.is_default %}
+                                            <span class="default-badge">Default</span>
+                                        {% endif %}
+
+                                    </div>
+
+                                    <h3>{{ address.full_name }}</h3>
+
+                                    <p>{{ address.address_line }}</p>
+
+                                    {% if address.landmark %}
+                                        <p>{{ address.landmark }}</p>
+                                    {% endif %}
+
+                                    <p>
+                                        {{ address.city }},
+                                        {{ address.state }} -
+                                        {{ address.pincode }}
+                                    </p>
+
+                                    <p class="address-phone">
+                                        <i class="fa-solid fa-phone"></i>
+                                        {{ address.phone_number }}
+                                    </p>
+
+                                    <div class="address-card-bottom">
+                                        <span class="selection-indicator">
+                                            <i class="fa-solid fa-check"></i>
+                                        </span>
+                                    </div>
+
+                                </div>
+
+                            </label>
+
+                            <a href="{% url 'checkout:edit_address' address.id %}"
+                               class="address-edit-link">
+                                Edit Address
+                            </a>
+                        </div>
+
+                        {% endfor %}
+
+                    </div>
+
+                {% else %}
+
+                    <div class="empty-address-state">
+                        <i class="fa-solid fa-location-dot"></i>
+
+                        <h3>No Saved Addresses</h3>
+
+                        <p>
+                            Add a delivery address to continue with your checkout.
+                        </p>
+                    </div>
+
+                {% endif %}
+
+                <a href="{% url 'checkout:add_address' %}"
+                   class="add-new-address">
+                    <i class="fa-solid fa-plus"></i>
+                    <span>Add a New Delivery Address</span>
+                </a>
+
+            </section>
+
+            <aside class="checkout-sidebar">
+
+                <div class="checkout-sidebar-content">
+
+                    <span class="checkout-eyebrow">YOUR DELIVERY</span>
+
+                    <h3>Almost There</h3>
+
+                    <p>
+                        Choose your preferred delivery address to proceed
+                        to the payment step.
+                    </p>
+
+                    <button type="submit"
+                            class="continue-checkout-button"
+                            {% if not addresses %}disabled{% endif %}>
+
+                        Deliver to This Address
+                        <i class="fa-solid fa-arrow-right"></i>
+
+                    </button>
+
+                    <div class="checkout-security-note">
+                        <i class="fa-solid fa-shield-halved"></i>
+                        Your information is protected.
+                    </div>
+
+                </div>
+
+            </aside>
+
+        </div>
+    </form>
+
+</main>
+
+<script src="{% static 'storefront/js/notifications.js' %}"></script>
+<script src="{% static 'checkout/js/checkout.js' %}"></script>
+
+</body>
+</html>

@@ -14,15 +14,22 @@
     <link rel="stylesheet" href="{% static 'admin/css/product.css' %}">
     <link rel="stylesheet" href="{% static 'admin/css/customer.css' %}">
     <link rel="stylesheet" href="{% static 'admin/css/categories.css' %}">
-
+    
     <!-- Toast Notification CSS -->
     <link rel="stylesheet" href="{% static 'admin/css/toast.css' %}">
+    
+    <!-- Order Request Notification CSS -->
+    <link rel="stylesheet" href="{% static 'admin/css/order_request_notifications.css' %}">
 
     <!-- Cropper.js Local CSS -->
     <link rel="stylesheet" href="{% static 'admin/css/cropper.min.css' %}">
 
     <!-- Custom Image Cropper CSS -->
     <link rel="stylesheet" href="{% static 'admin/css/image_cropper.css' %}">
+    <link
+    rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
+>
 
     {% block extra_css %}{% endblock %}
 </head>
@@ -65,10 +72,20 @@
 
                 <p class="nav-heading">MANAGEMENT</p>
 
-                <a href="#" class="nav-link">
-                    <span class="nav-icon">▣</span>
-                    <span>Orders</span>
-                </a>
+              <a
+    href="{% url 'orders:admin_order_list' %}"
+    class="nav-link {% if request.resolver_match.url_name == 'admin_order_list' or request.resolver_match.url_name == 'admin_order_detail' %}active{% endif %}"
+>
+    <span class="nav-icon">▣</span>
+
+    <span>Orders</span>
+
+    {% if admin_pending_order_requests_count > 0 %}
+        <span class="order-notification-badge">
+            {{ admin_pending_order_requests_count }}
+        </span>
+    {% endif %}
+</a>
 
                 <a href="{% url 'accounts:customer_list' %}"
                    class="nav-link {% if request.resolver_match.url_name == 'customer_list' %}active{% endif %}">

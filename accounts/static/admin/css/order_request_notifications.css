@@ -1,0 +1,164 @@
+/* Sidebar pending request count */
+
+.order-notification-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 21px;
+    height: 21px;
+    padding: 0 6px;
+    margin-left: auto;
+
+    background: #B42318;
+    color: #FFFFFF;
+
+    border-radius: 50px;
+
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+
+/* Order list pending request badge */
+
+.order-request-list-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+
+    margin-top: 8px;
+    padding: 6px 9px;
+
+    background: #FEF3F2;
+    color: #B42318;
+
+    border: 1px solid #FECDCA;
+    border-radius: 4px;
+
+    font-size: 11px;
+    font-weight: 600;
+}
+
+
+/* Order detail pending request alert */
+
+.order-pending-request-alert {
+    margin: 25px 0;
+    padding: 22px;
+
+    background: #FEF3F2;
+    border: 1px solid #FDA29B;
+    border-left: 5px solid #B42318;
+
+    border-radius: 6px;
+}
+
+.order-pending-request-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
+.order-pending-request-icon {
+    color: #B42318;
+    font-size: 22px;
+    margin-top: 3px;
+}
+
+.order-pending-request-header h2 {
+    margin: 0 0 6px;
+    color: #B42318;
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.order-pending-request-header p {
+    margin: 0;
+    color: #7A271A;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.order-pending-request-item {
+    padding: 15px 0;
+    border-top: 1px solid #FECDCA;
+}
+
+.order-pending-request-item:last-child {
+    padding-bottom: 0;
+}
+
+.order-pending-request-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    margin-bottom: 10px;
+
+    color: #7A271A;
+    font-size: 12px;
+}
+
+.order-pending-request-reason {
+    margin: 0 0 15px;
+    color: #592A24;
+    font-size: 13px;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+}
+
+.order-pending-request-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.order-request-review-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+
+    padding: 10px 15px;
+    border: 1px solid transparent;
+    border-radius: 4px;
+
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.order-request-approve-button {
+    background: #157347;
+    border-color: #157347;
+    color: #FFFFFF;
+}
+
+.order-request-approve-button:hover {
+    background: #105C39;
+}
+
+.order-request-reject-button {
+    background: #FFFFFF;
+    border-color: #B42318;
+    color: #B42318;
+}
+
+.order-request-reject-button:hover {
+    background: #FEE4E2;
+}
+
+@media (max-width: 600px) {
+    .order-pending-request-alert {
+        padding: 16px;
+    }
+
+    .order-pending-request-actions {
+        flex-direction: column;
+    }
+
+    .order-request-review-button {
+        width: 100%;
+    }
+}

@@ -201,11 +201,24 @@
                     </strong>
                 </div>
 
-                <button type="button"
-                        class="checkout-button"
-                        disabled>
-                    Proceed to Checkout
-                </button>
+                <!-- Proceed to Checkout -->
+                {% if can_proceed_to_checkout %}
+                    
+                    <a href="{% url 'checkout:address' %}">
+                        <button type="button" class="checkout-button">
+                        Proceed to Checkout
+                        </button>
+                    </a>
+                    
+                {% else %}
+
+                    <button type="button"
+                            class="checkout-button"
+                            disabled>
+                        Proceed to Checkout
+                    </button>
+
+                {% endif %}
 
                 <p class="checkout-note">
                     Secure checkout will be available soon.

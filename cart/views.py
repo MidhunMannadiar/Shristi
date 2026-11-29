@@ -13,26 +13,49 @@ from .models import CartItem
 
 @login_required
 def cart_detail(request):
-    """Display the logged-in customer's shopping cart."""
-
-    # Remove unavailable products from the database cart
-    CartItem.objects.filter(
-        user=request.user
-    ).filter(
-        Q(product__is_active=False) |
-        Q(product__category__is_active=False)
-    ).delete()
-
+    # Get the logged-in user's cart.
     cart = Cart(request)
+
+    # Get all cart items.
     cart_items = list(cart)
+
+    # Check whether at least one product is available
+    # and its requested quantity does not exceed stock.
+    has_available_items = any(
+        not item["is_out_of_stock"]
+        and item["quantity"] <= item["product"].stock
+        for item in cart_items
+    )
+
+    # Check whether any in-stock product has a quantity
+    # greater than the currently available stock.
+    has_stock_issues = any(
+        not item["is_out_of_stock"]
+        and item["quantity"] > item["product"].stock
+        for item in cart_items
+    )
+
+    # Allow checkout when there is at least one valid
+    # available product and no stock quantity issues.
+    can_proceed_to_checkout = (
+        has_available_items and not has_stock_issues
+    )
+
+    # Calculate total using the existing Cart method.
+    cart_total = cart.get_total_price()
+
+    # Calculate total quantity of products in the cart.
+    cart_count = len(cart)
 
     context = {
         "cart_items": cart_items,
-        "cart_total": cart.get_total_price(),
-        "cart_count": len(cart),
+        "cart_total": cart_total,
+        "cart_count": cart_count,
+        "can_proceed_to_checkout": can_proceed_to_checkout,
     }
 
     return render(request, "cart/cart.html", context)
+
 
 
 

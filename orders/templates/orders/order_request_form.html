@@ -1,0 +1,389 @@
+ {% extends "storefront/base.html" %}
+
+{% block title %}
+{% if request_type == "cancel" %}
+Cancel Order
+{% else %}
+Return Order
+{% endif %}
+| Shristi
+{% endblock %}
+
+{% block content %}
+
+<style>
+.order-request-page {
+    max-width: 760px;
+    margin: 60px auto;
+    padding: 0 20px 60px;
+    color: #30251F;
+}
+
+.order-request-card {
+    background: #FFFFFF;
+    border: 1px solid #EAE1D7;
+    border-radius: 8px;
+    padding: 35px;
+}
+
+.order-request-eyebrow {
+    color: #A45D43;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+}
+
+.order-request-card h1 {
+    margin: 12px 0;
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 42px;
+    font-weight: 500;
+}
+
+.order-request-description {
+    color: #88796D;
+    font-size: 13px;
+    line-height: 1.8;
+    margin-bottom: 25px;
+}
+
+.order-request-order {
+    background: #F7F3ED;
+    border: 1px solid #EAE1D7;
+    border-radius: 5px;
+    padding: 15px;
+    margin-bottom: 25px;
+    font-size: 13px;
+}
+
+.order-request-order strong {
+    color: #A45D43;
+}
+
+.order-request-products {
+    margin-bottom: 25px;
+}
+
+.order-request-products-title {
+    font-size: 12px;
+    font-weight: 600;
+    margin-bottom: 12px;
+}
+
+.order-request-product {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    padding: 14px 0;
+    border-bottom: 1px solid #EAE1D7;
+}
+
+.order-request-product:first-of-type {
+    border-top: 1px solid #EAE1D7;
+}
+
+.order-request-product-image {
+    width: 72px;
+    height: 82px;
+    object-fit: cover;
+    border-radius: 4px;
+    background: #F7F3ED;
+    flex-shrink: 0;
+}
+
+.order-request-product-name {
+    font-size: 13px;
+    line-height: 1.6;
+    font-weight: 500;
+}
+
+.order-request-product-quantity {
+    color: #88796D;
+    font-size: 12px;
+    margin-top: 5px;
+}
+
+.order-request-card label {
+    display: block;
+    margin-bottom: 10px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.order-request-card select,
+.order-request-card textarea {
+    width: 100%;
+    padding: 14px;
+    border: 1px solid #E3D8C8;
+    border-radius: 5px;
+    background: #FFFFFF;
+    color: #30251F;
+    font: inherit;
+    font-size: 13px;
+    outline: none;
+}
+
+.order-request-card select {
+    margin-bottom: 20px;
+    cursor: pointer;
+}
+
+.order-request-card textarea {
+    min-height: 130px;
+    resize: vertical;
+}
+
+.order-request-card select:focus,
+.order-request-card textarea:focus {
+    border-color: #A45D43;
+}
+
+.order-request-custom-reason {
+    margin-top: 5px;
+}
+
+.order-request-custom-reason[hidden] {
+    display: none;
+}
+
+.order-request-help {
+    color: #88796D;
+    font-size: 11px;
+    line-height: 1.6;
+    margin-top: 8px;
+}
+
+.order-request-actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 22px;
+}
+
+.order-request-submit,
+.order-request-back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 13px 20px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.order-request-submit {
+    background: #A45D43;
+    border: 1px solid #A45D43;
+    color: white;
+}
+
+.order-request-submit:hover {
+    background: #844631;
+}
+
+.order-request-back {
+    background: white;
+    border: 1px solid #E3D8C8;
+    color: #49382C;
+}
+
+@media (max-width: 480px) {
+    .order-request-page {
+        margin: 35px auto;
+        padding: 0 14px 40px;
+    }
+
+    .order-request-card {
+        padding: 22px;
+    }
+
+    .order-request-card h1 {
+        font-size: 34px;
+    }
+
+    .order-request-actions {
+        flex-direction: column;
+    }
+
+    .order-request-product-image {
+        width: 62px;
+        height: 72px;
+    }
+}
+</style>
+
+<main class="order-request-page">
+
+    <section class="order-request-card">
+
+        <span class="order-request-eyebrow">
+            Shristi · Order Support
+        </span>
+
+        <h1>
+            {% if request_type == "cancel" %}
+                Request Cancellation
+            {% else %}
+                Request Return
+            {% endif %}
+        </h1>
+
+        <p class="order-request-description">
+            {% if request_type == "cancel" %}
+                Please select a reason for cancelling your order.
+                Your request will be reviewed by our team.
+            {% else %}
+                Please select a reason for returning your order.
+                Your request will be reviewed by our team.
+            {% endif %}
+        </p>
+
+        <div class="order-request-order">
+            Order ID:
+            <strong>#{{ order.order_id }}</strong>
+        </div>
+
+        <div class="order-request-products">
+
+            <p class="order-request-products-title">
+                Products in this order
+            </p>
+
+            {% for item in order.items.all %}
+
+                <div class="order-request-product">
+
+                    {% if item.product_image %}
+                        <img
+                            src="{{ MEDIA_URL }}{{ item.product_image }}"
+                            alt="{{ item.product_name }}"
+                            class="order-request-product-image"
+                        >
+                    {% endif %}
+
+                    <div>
+                        <div class="order-request-product-name">
+                            {{ item.product_name }}
+                        </div>
+
+                        <div class="order-request-product-quantity">
+                            Quantity: {{ item.quantity }}
+                        </div>
+                    </div>
+
+                </div>
+
+            {% empty %}
+
+                <p class="order-request-help">
+                    No product details are available for this order.
+                </p>
+
+            {% endfor %}
+
+        </div>
+
+        <form method="POST" id="orderRequestForm">
+            {% csrf_token %}
+
+            <label for="reasonChoice">
+                {% if request_type == "cancel" %}
+                    Reason for cancellation
+                {% else %}
+                    Reason for return
+                {% endif %}
+            </label>
+
+            <select
+                id="reasonChoice"
+                name="reason_choice"
+                required
+            >
+                <option value="">Select a reason</option>
+
+                {% for value, label in reason_options %}
+                    <option
+                        value="{{ value }}"
+                        {% if selected_reason == value %}selected{% endif %}
+                    >
+                        {{ label }}
+                    </option>
+                {% endfor %}
+            </select>
+
+            <div
+                class="order-request-custom-reason"
+                id="customReasonContainer"
+                {% if selected_reason != "other" %}hidden{% endif %}
+            >
+
+                <label for="customReason">
+                    Please explain your reason
+                </label>
+
+                <textarea
+                    id="customReason"
+                    name="custom_reason"
+                    maxlength="2000"
+                    placeholder="Please describe your reason..."
+                >{{ custom_reason }}</textarea>
+
+                <p class="order-request-help">
+                    Please provide a short explanation so our team
+                    can review your request.
+                </p>
+
+            </div>
+
+            <div class="order-request-actions">
+
+                <button
+                    type="submit"
+                    class="order-request-submit"
+                >
+                    Submit Request
+                </button>
+
+                <a
+                    href="{% url 'orders:customer_order_detail' order.order_id %}"
+                    class="order-request-back"
+                >
+                    Go Back
+                </a>
+
+            </div>
+
+        </form>
+
+    </section>
+
+</main>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const reasonChoice = document.getElementById("reasonChoice");
+    const customReasonContainer = document.getElementById(
+        "customReasonContainer"
+    );
+    const customReason = document.getElementById("customReason");
+
+    function toggleCustomReason() {
+        const isOther = reasonChoice.value === "other";
+
+        customReasonContainer.hidden = !isOther;
+        customReason.required = isOther;
+
+        if (!isOther) {
+            customReason.value = "";
+        }
+    }
+
+    reasonChoice.addEventListener("change", toggleCustomReason);
+
+    toggleCustomReason();
+});
+</script>
+
+{% endblock %}

@@ -1,0 +1,134 @@
+
+{% extends "shristi_admin/base.html" %}
+{% load static %}
+
+{% block title %}Orders | Shristi Admin{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/order.css' %}">
+{% endblock %}
+
+{% block content %}
+
+<section class="customer-page order-list-page">
+
+    <!-- Page Heading -->
+    <div class="customer-page-header">
+        <div>
+            <span class="customer-eyebrow">ORDER MANAGEMENT</span>
+            <h1>Orders</h1>
+            <p>View and manage all customer orders.</p>
+        </div>
+    </div>
+
+    <!-- Order Summary -->
+    <div class="customer-summary">
+        <div>
+            <span>Total Orders</span>
+            <h2>{{ total_orders }}</h2>
+        </div>
+
+        <div class="customer-summary-icon">▣</div>
+    </div>
+
+    <!-- Order Content -->
+    <div class="customer-content-card">
+
+        <!-- Order Table -->
+        <div class="customer-table-wrapper">
+
+            <table class="customer-table">
+
+                <thead>
+                    <tr>
+                        <th>ORDER ID</th>
+                        <th>DATE</th>
+                        <th>USER DETAILS</th>
+                        <th>ACTION</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for order in orders %}
+
+                    <tr>
+                        <!-- Order ID -->
+                        <td>
+    <strong>{{ order.order_id }}</strong>
+
+    {% if order.pending_request_count > 0 %}
+        <div class="order-request-list-badge">
+            <i class="fa-solid fa-circle-exclamation"></i>
+
+            {% if order.pending_request_count == 1 %}
+                1 Request Pending
+            {% else %}
+                {{ order.pending_request_count }} Requests Pending
+            {% endif %}
+        </div>
+    {% endif %}
+</td>
+
+                        <!-- Order Date -->
+                        <td>
+                            {{ order.order_date|date:"d M Y" }}
+                        </td>
+
+                        <!-- Customer Details -->
+                        <td>
+                            <div class="customer-info">
+
+                                <div class="customer-avatar-placeholder">
+                                    {{ order.full_name|default:"Customer"|first|upper }}
+                                </div>
+
+                                <div class="customer-name">
+                                    <strong>
+                                        {{ order.full_name|default:"Customer" }}
+                                    </strong>
+
+                                    <span>{{ order.user.email }}</span>
+
+                                    <span>{{ order.phone_number }}</span>
+                                </div>
+
+                            </div>
+                        </td>
+
+                        <!-- View Details -->
+                        <td>
+                            <a
+                                href="{% url 'orders:admin_order_detail' order.order_id %}"
+                                class="customer-action-btn"
+                            >
+                                View Details →
+                            </a>
+                        </td>
+                    </tr>
+
+                    {% empty %}
+
+                    <tr>
+                        <td colspan="4">
+                            <div class="customer-empty-state">
+                                <div>▣</div>
+                                <h3>No Orders Yet</h3>
+                                <p>Customer orders will appear here.</p>
+                            </div>
+                        </td>
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
+</section>
+
+{% endblock %}

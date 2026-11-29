@@ -1,0 +1,567 @@
+
+{% extends "storefront/base.html" %}
+
+{% block title %}My Orders | Shristi{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* =========================================
+       MY ORDERS PAGE
+    ========================================= */
+
+    .my-orders-page {
+        width: 100%;
+        max-width: 1180px;
+        margin: 65px auto;
+        padding: 0 28px;
+        color: #29231F;
+    }
+
+    .my-orders-page *,
+    .my-orders-page *::before,
+    .my-orders-page *::after {
+        box-sizing: border-box;
+    }
+
+
+    /* =========================================
+       PAGE HEADER
+    ========================================= */
+
+    .my-orders-header {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 25px;
+        margin-bottom: 35px;
+    }
+
+    .my-orders-heading {
+        min-width: 0;
+    }
+
+    .my-orders-eyebrow {
+        display: block;
+        margin-bottom: 10px;
+        color: #755B46;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+    }
+
+    .my-orders-page h1 {
+        margin: 0;
+        color: #49382C;
+        font-family: 'Cormorant Garamond', serif;
+        font-size: 46px;
+        font-weight: 600;
+        line-height: 1.15;
+    }
+
+    .my-orders-description {
+        margin: 12px 0 0;
+        color: #756354;
+        font-size: 14px;
+        line-height: 1.7;
+    }
+
+    .my-orders-count {
+        flex-shrink: 0;
+        padding: 10px 15px;
+        background: #F1EDE5;
+        border: 1px solid #E3D8C8;
+        border-radius: 4px;
+        color: #49382C;
+        font-size: 12px;
+        font-weight: 600;
+    }
+
+
+    /* =========================================
+       ORDERS TABLE CARD
+    ========================================= */
+
+    .my-orders-card {
+        background: #FFFFFF;
+        border: 1px solid #E3D8C8;
+        border-radius: 8px;
+        overflow: hidden;
+    }
+
+    .my-orders-card-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 15px;
+        padding: 22px 25px;
+        background: #FCFBF9;
+        border-bottom: 1px solid #E3D8C8;
+    }
+
+    .my-orders-card-top h2 {
+        margin: 0;
+        color: #49382C;
+        font-size: 16px;
+        font-weight: 600;
+    }
+
+    .my-orders-card-top p {
+        margin: 5px 0 0;
+        color: #756354;
+        font-size: 12px;
+        line-height: 1.5;
+    }
+
+    .my-orders-table-wrap {
+        width: 100%;
+        overflow-x: auto;
+    }
+
+    .my-orders-table {
+        width: 100%;
+        min-width: 760px;
+        border-collapse: collapse;
+    }
+
+    .my-orders-table th {
+        padding: 15px 22px;
+        background: #F8F6F1;
+        color: #5F4B3B;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.5px;
+        text-align: left;
+        white-space: nowrap;
+    }
+
+    .my-orders-table td {
+        padding: 20px 22px;
+        border-bottom: 1px solid #F1EDE5;
+        color: #5F4B3B;
+        font-size: 13px;
+        vertical-align: middle;
+    }
+
+    .my-orders-table tbody tr {
+        transition: background 0.2s ease;
+    }
+
+    .my-orders-table tbody tr:hover {
+        background: #FCFBF9;
+    }
+
+    .my-orders-table tbody tr:last-child td {
+        border-bottom: none;
+    }
+
+
+    /* =========================================
+       ORDER ID AND DATE
+    ========================================= */
+
+    .my-order-id {
+        display: block;
+        color: #49382C;
+        font-size: 13px;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+
+    .my-order-date {
+        color: #756354;
+        font-size: 13px;
+        white-space: nowrap;
+    }
+
+
+    /* =========================================
+       STATUS BADGES
+    ========================================= */
+
+    .my-order-status {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 7px 11px;
+        border-radius: 20px;
+        font-size: 11px;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .my-order-status::before {
+        content: "";
+        width: 6px;
+        height: 6px;
+        margin-right: 7px;
+        background: currentColor;
+        border-radius: 50%;
+    }
+
+    /* Order status */
+
+    .my-order-status.status-pending {
+        background: #F8EEDB;
+        color: #8A6428;
+    }
+
+    .my-order-status.status-processing {
+        background: #E8EFF8;
+        color: #42658E;
+    }
+
+    .my-order-status.status-shipped {
+        background: #E8EFF8;
+        color: #42658E;
+    }
+
+    .my-order-status.status-delivered {
+        background: #E7F2E8;
+        color: #347344;
+    }
+
+    .my-order-status.status-completed {
+        background: #E7F2E8;
+        color: #347344;
+    }
+
+    .my-order-status.status-cancelled {
+        background: #F7E8E5;
+        color: #A34D42;
+    }
+
+    .my-order-status.status-refunded {
+        background: #F1EDE5;
+        color: #755B46;
+    }
+
+    /* Payment status */
+
+    .my-order-status.payment-paid {
+        background: #E7F2E8;
+        color: #347344;
+    }
+
+    .my-order-status.payment-pending {
+        background: #F8EEDB;
+        color: #8A6428;
+    }
+
+    .my-order-status.payment-failed {
+        background: #F7E8E5;
+        color: #A34D42;
+    }
+
+    .my-order-status.payment-refunded {
+        background: #F1EDE5;
+        color: #755B46;
+    }
+
+    .my-order-status.payment-unpaid {
+        background: #F8EEDB;
+        color: #8A6428;
+    }
+
+
+    /* =========================================
+       ORDER TOTAL
+    ========================================= */
+
+    .my-order-total {
+        color: #49382C;
+        font-size: 14px;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+
+
+    /* =========================================
+       VIEW ORDER BUTTON
+    ========================================= */
+
+    .my-order-action {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 10px 14px;
+        background: #FFFFFF;
+        border: 1px solid #E3D8C8;
+        border-radius: 4px;
+        color: #49382C;
+        font-size: 12px;
+        font-weight: 600;
+        text-decoration: none;
+        white-space: nowrap;
+        transition: background 0.2s ease,
+                    color 0.2s ease,
+                    border-color 0.2s ease;
+    }
+
+    .my-order-action:hover {
+        background: #49382C;
+        border-color: #49382C;
+        color: #FFFFFF;
+    }
+
+
+    /* =========================================
+       EMPTY STATE
+    ========================================= */
+
+    .my-orders-empty {
+        padding: 65px 25px;
+        background: #FFFFFF;
+        border: 1px solid #E3D8C8;
+        border-radius: 8px;
+        text-align: center;
+    }
+
+    .my-orders-empty-icon {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 58px;
+        height: 58px;
+        margin: 0 auto 20px;
+        background: #F1EDE5;
+        border-radius: 50%;
+        color: #755B46;
+        font-size: 22px;
+    }
+
+    .my-orders-empty h2 {
+        margin: 0 0 10px;
+        color: #49382C;
+        font-family: 'Cormorant Garamond', serif;
+        font-size: 29px;
+        font-weight: 600;
+    }
+
+    .my-orders-empty p {
+        margin: 0 0 22px;
+        color: #756354;
+        font-size: 13px;
+        line-height: 1.7;
+    }
+
+    .my-orders-empty a {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 12px 20px;
+        background: #49382C;
+        border: 1px solid #49382C;
+        border-radius: 4px;
+        color: #FFFFFF;
+        font-size: 13px;
+        font-weight: 600;
+        text-decoration: none;
+        transition: background 0.2s ease;
+    }
+
+    .my-orders-empty a:hover {
+        background: #755B46;
+        border-color: #755B46;
+    }
+
+
+    /* =========================================
+       RESPONSIVE
+    ========================================= */
+
+    @media (max-width: 768px) {
+        .my-orders-page {
+            margin: 45px auto;
+            padding: 0 20px;
+        }
+
+        .my-orders-header {
+            align-items: flex-start;
+            flex-direction: column;
+            gap: 18px;
+            margin-bottom: 25px;
+        }
+
+        .my-orders-page h1 {
+            font-size: 39px;
+        }
+
+        .my-orders-card-top {
+            padding: 19px 20px;
+        }
+
+        .my-orders-table th {
+            padding: 14px 17px;
+        }
+
+        .my-orders-table td {
+            padding: 17px;
+        }
+    }
+
+    @media (max-width: 480px) {
+        .my-orders-page {
+            margin: 35px auto;
+            padding: 0 15px;
+        }
+
+        .my-orders-page h1 {
+            font-size: 35px;
+        }
+
+        .my-orders-description {
+            font-size: 13px;
+        }
+
+        .my-orders-count {
+            font-size: 11px;
+        }
+
+        .my-orders-card-top {
+            padding: 17px 16px;
+        }
+
+        .my-orders-empty {
+            padding: 50px 18px;
+        }
+    }
+</style>
+{% endblock %}
+
+
+{% block content %}
+
+<main class="my-orders-page">
+
+    <header class="my-orders-header">
+
+        <div class="my-orders-heading">
+            <span class="my-orders-eyebrow">Your Shristi Account</span>
+
+            <h1>My Orders</h1>
+
+            <p class="my-orders-description">
+                View your order history and keep track of your purchases.
+            </p>
+        </div>
+
+        {% if orders %}
+            <div class="my-orders-count">
+                {{ orders|length }} order{{ orders|length|pluralize }}
+            </div>
+        {% endif %}
+
+    </header>
+
+
+    {% if orders %}
+
+        <section class="my-orders-card">
+
+            <div class="my-orders-card-top">
+                <div>
+                    <h2>Order History</h2>
+                    <p>Your recent purchases from Shristi</p>
+                </div>
+            </div>
+
+
+            <div class="my-orders-table-wrap">
+
+                <table class="my-orders-table">
+
+                    <thead>
+                        <tr>
+                            <th>ORDER</th>
+                            <th>DATE</th>
+                            <th>ORDER STATUS</th>
+                            <th>PAYMENT</th>
+                            <th>TOTAL</th>
+                            <th>ACTION</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        {% for order in orders %}
+
+                            <tr>
+
+                                <td>
+                                    <span class="my-order-id">
+                                        {{ order.order_id }}
+                                    </span>
+                                </td>
+
+                                <td>
+                                    <span class="my-order-date">
+                                        {{ order.order_date|date:"d M Y" }}
+                                    </span>
+                                </td>
+
+                                <td>
+                                    <span class="my-order-status status-{{ order.status|slugify }}">
+                                        {{ order.get_status_display }}
+                                    </span>
+                                </td>
+
+                                <td>
+                                    <span class="my-order-status payment-{{ order.payment_status|slugify }}">
+                                        {{ order.get_payment_status_display }}
+                                    </span>
+                                </td>
+
+                                <td>
+                                    <span class="my-order-total">
+                                        ₹{{ order.grand_total|floatformat:2 }}
+                                    </span>
+                                </td>
+
+                                <td>
+                                    <a class="my-order-action"
+                                       href="{% url 'customer_orders:order_detail' order.order_id %}">
+                                        View Order
+                                        <i class="fa-solid fa-arrow-right"></i>
+                                    </a>
+                                </td>
+
+                            </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </section>
+
+    {% else %}
+
+        <section class="my-orders-empty">
+
+            <div class="my-orders-empty-icon">
+                <i class="fa-solid fa-bag-shopping"></i>
+            </div>
+
+            <h2>No Orders Yet</h2>
+
+            <p>
+                You haven't placed any orders yet.<br>
+                Explore our collection and find something special.
+            </p>
+
+            <a href="{% url 'storefront:home' %}">
+                Continue Shopping
+            </a>
+
+        </section>
+
+    {% endif %}
+
+</main>
+
+{% endblock %}

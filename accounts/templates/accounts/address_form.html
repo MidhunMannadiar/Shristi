@@ -62,9 +62,10 @@
         Shristi
     </a>
 
-    <a href="{% url 'accounts:address_list' %}" class="back-link">
-        Back to Addresses
-    </a>
+    <a href="{% url back_url|default:'accounts:address_list' %}"
+   class="back-link">
+    {{ back_text|default:"Back to Addresses" }}
+</a>
 </header>
 
 
@@ -74,7 +75,7 @@
 
         <div class="address-heading">
             <div>
-                <span>MY ACCOUNT</span>
+                <span>{{ page_section|default:"MY ACCOUNT" }}</span>
                 <h1>{{ page_title }}</h1>
                 <p>Enter your delivery address details.</p>
             </div>
@@ -138,9 +139,10 @@
 
             <div class="address-form-actions">
 
-                <a href="{% url 'accounts:address_list' %}" class="cancel-address-button">
-                    Cancel
-                </a>
+                <a href="{% url back_url|default:'accounts:address_list' %}"
+   class="cancel-address-button">
+    Cancel
+</a>
 
                 <button type="submit" class="save-address-button">
                     {{ button_text }}

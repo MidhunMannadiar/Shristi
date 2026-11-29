@@ -884,3 +884,17 @@
     }
 
 }
+
+
+
+/* Checkout button pointer */
+.checkout-button {
+    cursor: pointer;
+    text-decoration: none;
+}
+
+/* Disabled checkout button */
+.checkout-button:disabled,
+.checkout-button.checkout-disabled {
+    cursor: not-allowed;
+}

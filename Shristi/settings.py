@@ -49,6 +49,8 @@ INSTALLED_APPS = [
     'allauth.socialaccount.providers.google',
     'cart',
     'wishlist',
+    'checkout',
+    'orders'
 ]
 
 
@@ -89,6 +91,7 @@ TEMPLATES = [
                 'django.contrib.messages.context_processors.messages',
                 'cart.context_processors.cart_count',
                 'wishlist.context_processors.wishlist_context',
+                'orders.context_processors.admin_pending_order_requests',
             ],
         },
     },

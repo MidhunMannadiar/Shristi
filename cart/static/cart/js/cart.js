@@ -41,6 +41,70 @@ document.addEventListener("DOMContentLoaded", function () {
 
 
     /* =========================================
+       CHECKOUT BUTTON
+    ========================================= */
+
+    function updateCheckoutButton() {
+
+        const checkoutButton = document.querySelector(
+            ".checkout-button"
+        );
+
+        if (!checkoutButton) return;
+
+        const availableItems = document.querySelectorAll(
+            ".cart-item:not(.out-of-stock)"
+        );
+
+        let hasAvailableItems = false;
+        let hasStockIssues = false;
+
+        document.querySelectorAll(".cart-item").forEach(item => {
+
+            const outOfStock = item.querySelector(
+                ".cart-stock-status.out-of-stock"
+            );
+
+            if (outOfStock) return;
+
+            const quantityInput = item.querySelector(
+                ".cart-quantity-input"
+            );
+
+            if (!quantityInput) return;
+
+            const quantity = parseInt(quantityInput.value) || 0;
+            const maximum = parseInt(quantityInput.max) || 0;
+
+            if (maximum > 0) {
+
+                hasAvailableItems = true;
+
+                if (quantity > maximum) {
+                    hasStockIssues = true;
+                }
+
+            }
+
+        });
+
+        const canCheckout =
+            hasAvailableItems && !hasStockIssues;
+
+        if (checkoutButton.tagName === "BUTTON") {
+
+            checkoutButton.disabled = !canCheckout;
+
+        }
+
+        checkoutButton.classList.toggle(
+            "checkout-disabled",
+            !canCheckout
+        );
+    }
+
+
+    /* =========================================
        EMPTY CART
     ========================================= */
 
@@ -179,27 +243,35 @@ document.addEventListener("DOMContentLoaded", function () {
 
 
     // CANCEL BUTTON
-    cancelRemoveButton.addEventListener(
-        "click",
-        closeRemoveModal
-    );
+    if (cancelRemoveButton) {
+        cancelRemoveButton.addEventListener(
+            "click",
+            closeRemoveModal
+        );
+    }
 
 
     // CLOSE ICON
-    cancelRemoveIcon.addEventListener(
-        "click",
-        closeRemoveModal
-    );
+    if (cancelRemoveIcon) {
+        cancelRemoveIcon.addEventListener(
+            "click",
+            closeRemoveModal
+        );
+    }
 
 
     // CLICK OUTSIDE MODAL
-    removeModal.addEventListener("click", function (event) {
+    if (removeModal) {
 
-        if (event.target === removeModal) {
-            closeRemoveModal();
-        }
+        removeModal.addEventListener("click", function (event) {
 
-    });
+            if (event.target === removeModal) {
+                closeRemoveModal();
+            }
+
+        });
+
+    }
 
 
     // ESCAPE KEY
@@ -207,6 +279,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
         if (
             event.key === "Escape" &&
+            removeModal &&
             removeModal.classList.contains("active")
         ) {
             closeRemoveModal();
@@ -216,25 +289,29 @@ document.addEventListener("DOMContentLoaded", function () {
 
 
     // CONFIRM REMOVE BUTTON
-    confirmRemoveButton.addEventListener("click", function () {
+    if (confirmRemoveButton) {
 
-        if (!pendingRemoveForm) return;
+        confirmRemoveButton.addEventListener("click", function () {
 
-        const form = pendingRemoveForm;
+            if (!pendingRemoveForm) return;
 
-        confirmRemoveButton.disabled = true;
-        confirmRemoveButton.textContent = "Removing...";
+            const form = pendingRemoveForm;
 
-        closeRemoveModal();
+            confirmRemoveButton.disabled = true;
+            confirmRemoveButton.textContent = "Removing...";
 
-        updateCart(form, 0).finally(function () {
+            closeRemoveModal();
 
-            confirmRemoveButton.disabled = false;
-            confirmRemoveButton.textContent = "Yes, Remove";
+            updateCart(form, 0).finally(function () {
+
+                confirmRemoveButton.disabled = false;
+                confirmRemoveButton.textContent = "Yes, Remove";
+
+            });
 
         });
 
-    });
+    }
 
 
     /* =========================================
@@ -281,6 +358,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
             }
 
+
             // UPDATE HEADER COUNT
             updateHeaderCount(data.cart_count);
 
@@ -294,15 +372,25 @@ document.addEventListener("DOMContentLoaded", function () {
                     document.querySelectorAll(".cart-item");
 
                 if (remainingItems.length === 0) {
+
                     showEmptyCart();
+
                 }
 
             } else {
 
                 input.value = data.quantity;
 
-                item.querySelector(".item-subtotal").textContent =
-                    currency(data.item_subtotal);
+                const itemSubtotal = item.querySelector(
+                    ".item-subtotal"
+                );
+
+                if (itemSubtotal) {
+
+                    itemSubtotal.textContent =
+                        currency(data.item_subtotal);
+
+                }
 
             }
 
@@ -336,6 +424,11 @@ document.addEventListener("DOMContentLoaded", function () {
                     `${data.cart_count} item${data.cart_count === 1 ? "" : "s"}`;
 
             }
+
+
+            // UPDATE CHECKOUT BUTTON
+            updateCheckoutButton();
+
 
         } catch (error) {
 
@@ -427,6 +520,10 @@ document.addEventListener("DOMContentLoaded", function () {
         });
 
     });
+
+
+    // INITIAL CHECKOUT BUTTON STATE
+    updateCheckoutButton();
 
 });
 

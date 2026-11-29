@@ -1,0 +1,492 @@
+
+{% extends "shristi_admin/base.html" %}
+{% load static %}
+
+{% block title %}Order Details | Shristi Admin{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'admin/css/order.css' %}">
+{% endblock %}
+
+{% block content %}
+
+<section class="customer-page order-detail-page">
+
+    <!-- PAGE HEADER -->
+
+    <div class="order-page-header">
+
+        <div>
+            <span class="customer-eyebrow">ORDER MANAGEMENT</span>
+            <h1>Order Details</h1>
+            <p>Review customer information and manage this order.</p>
+        </div>
+
+        <a href="{% url 'orders:admin_order_list' %}"
+           class="order-back-btn">
+            <i class="fa-solid fa-arrow-left"></i>
+            Back to Orders
+        </a>
+
+    </div>
+
+    <!-- ORDER OVERVIEW -->
+
+    <div class="order-overview-card">
+
+        <div class="order-overview-main">
+
+            <div class="order-overview-icon">
+                <i class="fa-solid fa-box"></i>
+            </div>
+
+            <div>
+                <span class="order-overview-label">ORDER ID</span>
+
+                <h2>#{{ order.order_id }}</h2>
+
+                <p>
+                    <i class="fa-regular fa-calendar"></i>
+                    Placed on {{ order.order_date|date:"d M Y, h:i A" }}
+                </p>
+            </div>
+
+        </div>
+
+        <div class="order-overview-status">
+
+            <span class="order-overview-label">CURRENT STATUS</span>
+
+            <span class="order-status-badge">
+                {{ order.get_status_display }}
+            </span>
+
+        </div>
+
+    </div>
+
+    {% if pending_requests %}
+
+<div class="order-pending-request-alert">
+
+    <div class="order-pending-request-header">
+
+        <div class="order-pending-request-icon">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+
+        <div>
+            <h2>Customer Request Needs Attention</h2>
+
+            <p>
+                {{ order.full_name|default:"Customer" }}
+                has submitted a request for this order.
+                Please review it below.
+            </p>
+        </div>
+
+    </div>
+
+    {% for customer_request in pending_requests %}
+
+        <div class="order-pending-request-item">
+
+            <div class="order-pending-request-meta">
+
+                <strong>
+                    {{ customer_request.get_request_type_display }}
+                </strong>
+
+                <span>
+                    Requested by:
+                    {{ order.full_name|default:"Customer" }}
+                </span>
+
+                <span>
+                    {{ customer_request.created_at|date:"d M Y, h:i A" }}
+                </span>
+
+            </div>
+
+            <p class="order-pending-request-reason">
+                <strong>Customer's reason:</strong>
+                {{ customer_request.reason }}
+            </p>
+
+            <div class="order-pending-request-actions">
+
+                <!-- APPROVE REQUEST -->
+
+                <form method="POST">
+
+                    {% csrf_token %}
+
+                    <input
+                        type="hidden"
+                        name="request_id"
+                        value="{{ customer_request.id }}"
+                    >
+
+                    <input
+                        type="hidden"
+                        name="decision"
+                        value="approve"
+                    >
+
+                    <button
+                        type="submit"
+                        class="order-request-review-button order-request-approve-button"
+                    >
+                        <i class="fa-solid fa-check"></i>
+                        Approve
+                    </button>
+
+                </form>
+
+                <!-- REJECT REQUEST -->
+
+                <form method="POST">
+
+                    {% csrf_token %}
+
+                    <input
+                        type="hidden"
+                        name="request_id"
+                        value="{{ customer_request.id }}"
+                    >
+
+                    <input
+                        type="hidden"
+                        name="decision"
+                        value="reject"
+                    >
+
+                    <button
+                        type="submit"
+                        class="order-request-review-button order-request-reject-button"
+                    >
+                        <i class="fa-solid fa-xmark"></i>
+                        Reject
+                    </button>
+
+                </form>
+
+            </div>
+
+        </div>
+
+    {% endfor %}
+
+</div>
+
+{% endif %}
+
+    <!-- MAIN CONTENT -->
+
+    <div class="order-detail-layout">
+
+        <!-- LEFT COLUMN -->
+
+        <div class="order-detail-main">
+
+            <!-- CUSTOMER INFORMATION -->
+
+            <div class="order-panel">
+
+                <div class="order-panel-header">
+                    <div class="order-panel-icon">
+                        <i class="fa-regular fa-user"></i>
+                    </div>
+
+                    <div>
+                        <h2>Customer Information</h2>
+                        <p>Customer contact details</p>
+                    </div>
+                </div>
+
+                <div class="order-information-grid">
+
+                    <div class="order-information-item">
+                        <span>Full Name</span>
+                        <strong>{{ order.full_name|default:"Not provided" }}</strong>
+                    </div>
+
+                    <div class="order-information-item">
+                        <span>Email Address</span>
+                        <strong>{{ order.user.email }}</strong>
+                    </div>
+
+                    <div class="order-information-item">
+                        <span>Phone Number</span>
+                        <strong>{{ order.phone_number|default:"Not provided" }}</strong>
+                    </div>
+
+                </div>
+
+            </div>
+
+            <!-- SHIPPING ADDRESS -->
+
+            <div class="order-panel">
+
+                <div class="order-panel-header">
+                    <div class="order-panel-icon">
+                        <i class="fa-solid fa-location-dot"></i>
+                    </div>
+
+                    <div>
+                        <h2>Shipping Address</h2>
+                        <p>Delivery destination</p>
+                    </div>
+                </div>
+
+                <div class="order-address-box">
+
+                    <strong>{{ order.full_name }}</strong>
+
+                    <p>{{ order.phone_number }}</p>
+
+                    <p>{{ order.address_line }}</p>
+
+                    {% if order.landmark %}
+                        <p>{{ order.landmark }}</p>
+                    {% endif %}
+
+                    <p>
+                        {{ order.city }},
+                        {{ order.state }} -
+                        {{ order.pincode }}
+                    </p>
+
+                </div>
+
+            </div>
+
+            <!-- ORDERED PRODUCTS -->
+
+            <div class="order-panel">
+
+                <div class="order-panel-header">
+                    <div class="order-panel-icon">
+                        <i class="fa-solid fa-bag-shopping"></i>
+                    </div>
+
+                    <div>
+                        <h2>Ordered Products</h2>
+                        <p>Products included in this order</p>
+                    </div>
+                </div>
+
+                <div class="order-products-wrapper">
+
+                    <table class="order-products-table">
+
+                        <thead>
+                            <tr>
+                                <th>PRODUCT</th>
+                                <th>PRICE</th>
+                                <th>QTY</th>
+                                <th>SUBTOTAL</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            {% for item in order.items.all %}
+
+                            <tr>
+
+                                <td>
+                                    <div class="order-product-name">
+                                        <strong>{{ item.product_name }}</strong>
+
+                                        {% if item.product_sku %}
+                                            <span>SKU: {{ item.product_sku }}</span>
+                                        {% endif %}
+                                    </div>
+                                </td>
+
+                                <td class="order-price">
+                                    ₹{{ item.selling_price|floatformat:2 }}
+                                </td>
+
+                                <td>
+                                    {{ item.quantity }}
+                                </td>
+
+                                <td class="order-price order-subtotal">
+                                    ₹{{ item.subtotal|floatformat:2 }}
+                                </td>
+
+                            </tr>
+
+                            {% empty %}
+
+                            <tr>
+                                <td colspan="4" class="order-empty-products">
+                                    No products found for this order.
+                                </td>
+                            </tr>
+
+                            {% endfor %}
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- RIGHT COLUMN -->
+
+        <aside class="order-detail-sidebar">
+
+            <!-- ORDER SUMMARY -->
+
+            <div class="order-panel order-summary-panel">
+
+                <div class="order-panel-header">
+                    <div class="order-panel-icon">
+                        <i class="fa-solid fa-receipt"></i>
+                    </div>
+
+                    <div>
+                        <h2>Order Summary</h2>
+                        <p>Payment breakdown</p>
+                    </div>
+                </div>
+
+                <div class="order-summary-lines">
+
+                    <div class="order-summary-line">
+                        <span>Original Total</span>
+                        <strong>₹{{ order.original_total|floatformat:2 }}</strong>
+                    </div>
+
+                    <div class="order-summary-line order-discount-line">
+                        <span>Discount</span>
+                        <strong>-₹{{ order.discount_total|floatformat:2 }}</strong>
+                    </div>
+
+                    <div class="order-summary-line">
+                        <span>Product Total</span>
+                        <strong>₹{{ order.product_total|floatformat:2 }}</strong>
+                    </div>
+
+                    <div class="order-summary-line">
+                        <span>Shipping Charge</span>
+                        <strong>₹{{ order.shipping_charge|floatformat:2 }}</strong>
+                    </div>
+
+                </div>
+
+                <div class="order-grand-total">
+
+                    <span>Grand Total</span>
+
+                    <strong>
+                        ₹{{ order.grand_total|floatformat:2 }}
+                    </strong>
+
+                </div>
+
+            </div>
+
+            <!-- PAYMENT INFORMATION -->
+
+            <div class="order-panel">
+
+                <div class="order-panel-header">
+                    <div class="order-panel-icon">
+                        <i class="fa-solid fa-credit-card"></i>
+                    </div>
+
+                    <div>
+                        <h2>Payment Information</h2>
+                        <p>Payment method and status</p>
+                    </div>
+                </div>
+
+                <div class="order-payment-info">
+
+                    <div>
+                        <span>Payment Method</span>
+                        <strong>{{ order.get_payment_method_display }}</strong>
+                    </div>
+
+                    <div>
+                        <span>Payment Status</span>
+                        <strong>{{ order.get_payment_status_display }}</strong>
+                    </div>
+
+                </div>
+
+            </div>
+
+            <!-- UPDATE ORDER STATUS -->
+
+            <div class="order-panel order-status-panel">
+
+                <div class="order-panel-header">
+                    <div class="order-panel-icon">
+                        <i class="fa-solid fa-truck"></i>
+                    </div>
+
+                    <div>
+                        <h2>Order Status</h2>
+                        <p>Update order progress</p>
+                    </div>
+                </div>
+
+                <div class="order-status-current">
+
+                    <span>Last Updated</span>
+
+                    <strong>
+                        {{ order.updated_at|date:"d M Y, h:i A" }}
+                    </strong>
+
+                </div>
+
+                <form method="POST" class="order-status-form">
+
+                    {% csrf_token %}
+
+                    <label for="orderStatus">
+                        Change Status
+                    </label>
+
+                    <select name="status" id="orderStatus" required>
+
+                        {% for value, label in status_choices %}
+
+                            <option
+                                value="{{ value }}"
+                                {% if order.status == value %}selected{% endif %}
+                            >
+                                {{ label }}
+                            </option>
+
+                        {% endfor %}
+
+                    </select>
+
+                    <button type="submit" class="order-status-btn">
+                        <i class="fa-solid fa-check"></i>
+                        Update Order Status
+                    </button>
+
+                </form>
+
+            </div>
+
+        </aside>
+
+    </div>
+
+</section>
+
+{% endblock %}

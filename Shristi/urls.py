@@ -26,6 +26,9 @@ urlpatterns = [
     path("", include("storefront.urls")),
     path("cart/", include("cart.urls")),
     path("wishlist/", include("wishlist.urls")),
+    path("checkout/", include("checkout.urls")),
+    path("admin/orders/", include("orders.urls")),
+    path("orders/",include("orders.customer_urls")),
 ]
 if settings.DEBUG:
     urlpatterns += static(
