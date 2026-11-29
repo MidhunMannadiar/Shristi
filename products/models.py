@@ -1,5 +1,7 @@
 from django.db import models
 from django.utils.text import slugify
+from django.conf import settings
+
 # Create your models here.
 
 class Category(models.Model):
@@ -125,3 +127,79 @@ class ProductImage(models.Model):
     def __str__(self):
         return f"{self.product.name} - Gallery Image"
 
+
+class InventoryTransaction(models.Model):
+
+    class TransactionType(models.TextChoices):
+        ORDER_PLACED = "order_placed", "Order Placed"
+        CANCELLATION_RESTOCK = "cancellation_restock", "Cancellation Restock"
+        RETURN_RESTOCK = "return_restock", "Return Restock"
+        MANUAL_ADJUSTMENT = "manual_adjustment", "Manual Adjustment"
+
+    product = models.ForeignKey(
+        Product,
+        on_delete=models.PROTECT,
+        related_name="inventory_transactions"
+    )
+
+    order = models.ForeignKey(
+        "orders.Order",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="inventory_transactions"
+    )
+
+    order_item = models.ForeignKey(
+        "orders.OrderItem",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="inventory_transactions"
+    )
+
+    order_request = models.ForeignKey(
+        "orders.OrderRequest",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="inventory_transactions"
+    )
+
+    transaction_type = models.CharField(
+        max_length=30,
+        choices=TransactionType.choices
+    )
+
+    quantity = models.PositiveIntegerField()
+
+    stock_before = models.PositiveIntegerField()
+
+    stock_after = models.PositiveIntegerField()
+
+    note = models.CharField(
+        max_length=255,
+        blank=True
+    )
+
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="inventory_transactions"
+    )
+
+    created_at = models.DateTimeField(
+        auto_now_add=True
+    )
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return (
+            f"{self.product.name} - "
+            f"{self.get_transaction_type_display()} "
+            f"({self.quantity})"
+        )

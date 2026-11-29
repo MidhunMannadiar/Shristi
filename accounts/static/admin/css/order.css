@@ -1,51 +1,735 @@
 
-/* =========================================
+/* =========================================================
    SHRISTI ADMIN - ORDER MANAGEMENT
-========================================= */
+   Order List + Order Detail
+========================================================= */
 
-
-/* =========================================
-   ORDER LIST PAGE
-========================================= */
-
-.order-list-page .customer-table-wrapper {
-    width: 100%;
-    overflow-x: auto;
-}
-
-.order-list-page .customer-table {
-    width: 100%;
-    min-width: 700px;
-}
-
-.order-list-page .customer-info {
-    min-width: 200px;
-}
-
-
-/* =========================================
-   ORDER DETAILS - PAGE
-========================================= */
-
+.order-list-page,
 .order-detail-page {
     width: 100%;
-    max-width: 100%;
     min-width: 0;
-    padding-bottom: 40px;
-    color: var(--ink, #29231F);
+    max-width: 100%;
+    color: #29231F;
     box-sizing: border-box;
 }
 
+.order-list-page *,
+.order-list-page *::before,
+.order-list-page *::after,
 .order-detail-page *,
 .order-detail-page *::before,
 .order-detail-page *::after {
     box-sizing: border-box;
 }
 
+/* =========================================================
+   ORDER LIST - PAGE HEADER
+========================================================= */
 
-/* =========================================
-   PAGE HEADER
-========================================= */
+.order-list-page .customer-page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    margin: 0 0 26px;
+}
+
+.order-list-page .customer-page-header > div {
+    min-width: 0;
+}
+
+.order-list-page .customer-eyebrow {
+    display: block;
+    margin-bottom: 8px;
+    color: #A89580;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 2px;
+}
+
+.order-list-page .customer-page-header h1 {
+    margin: 0;
+    color: #49382C;
+    font-family: "Cormorant Garamond", serif;
+    font-size: 38px;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.order-list-page .customer-page-header p {
+    margin: 8px 0 0;
+    color: #8B7A69;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+/* =========================================================
+   ORDER LIST - SUMMARY
+========================================================= */
+
+.order-list-page .customer-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    width: 100%;
+    padding: 24px 28px;
+    margin: 0 0 24px;
+    border: 1px solid #EAE1D7;
+    border-radius: 8px;
+    background: #F8F6F1;
+}
+
+.order-list-page .customer-summary > div:first-child {
+    min-width: 0;
+}
+
+.order-list-page .customer-summary span {
+    display: block;
+    color: #755B46;
+    font-size: 13px;
+}
+
+.order-list-page .customer-summary h2 {
+    margin: 8px 0 4px;
+    color: #49382C;
+    font-family: "Cormorant Garamond", serif;
+    font-size: 34px;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.order-list-page .customer-summary small {
+    color: #A89580;
+    font-size: 12px;
+}
+
+.order-list-page .customer-summary-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 52px;
+    width: 52px;
+    height: 52px;
+    border-radius: 8px;
+    background: #F1EDE5;
+    color: #755B46;
+    font-size: 24px;
+}
+
+/* =========================================================
+   ORDER LIST - CONTENT CARD
+========================================================= */
+
+.order-list-page .customer-content-card {
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid #EAE1D7;
+    border-radius: 8px;
+    background: #FFFFFF;
+}
+
+/* =========================================================
+   ORDER LIST - FILTER FORM
+========================================================= */
+
+.order-list-page .order-filter-form {
+    display: grid;
+    grid-template-columns:
+        minmax(220px, 1.7fr)
+        repeat(3, minmax(150px, 1fr))
+        auto;
+    align-items: end;
+    gap: 14px;
+    width: 100%;
+    padding: 22px 24px;
+    border-bottom: 1px solid #EAE1D7;
+    background: #FFFFFF;
+}
+
+.order-list-page .order-search-box {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 13px;
+    border: 1px solid #E3D8C8;
+    border-radius: 6px;
+    background: #F8F6F1;
+    transition: border-color 0.2s ease;
+}
+
+.order-list-page .order-search-box:focus-within {
+    border-color: #755B46;
+}
+
+.order-list-page .order-search-box i {
+    flex: 0 0 auto;
+    color: #A89580;
+    font-size: 14px;
+}
+
+.order-list-page .order-search-box input {
+    width: 100%;
+    min-width: 0;
+    height: 42px;
+    padding: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: #29231F;
+    font-family: "Jost", sans-serif;
+    font-size: 13px;
+}
+
+.order-list-page .order-search-box input::placeholder {
+    color: #A89580;
+}
+
+.order-list-page .order-filter-field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    width: 100%;
+    min-width: 0;
+}
+
+.order-list-page .order-filter-field label {
+    color: #755B46;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.order-list-page .order-filter-field select {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 10px;
+    border: 1px solid #E3D8C8;
+    border-radius: 6px;
+    outline: none;
+    background: #F8F6F1;
+    color: #49382C;
+    font-family: "Jost", sans-serif;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.order-list-page .order-filter-field select:focus {
+    border-color: #755B46;
+}
+
+.order-list-page .order-filter-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.order-list-page .order-filter-actions .customer-action-btn,
+.order-list-page .order-clear-filter-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 6px;
+    font-family: "Jost", sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.order-list-page .order-filter-actions .customer-action-btn {
+    border: 1px solid #49382C;
+    background: #49382C;
+    color: #FFFFFF;
+}
+
+.order-list-page .order-filter-actions .customer-action-btn:hover {
+    border-color: #755B46;
+    background: #755B46;
+}
+
+.order-list-page .order-clear-filter-btn {
+    border: 1px solid #E3D8C8;
+    background: #FFFFFF;
+    color: #755B46;
+}
+
+.order-list-page .order-clear-filter-btn:hover {
+    background: #F1EDE5;
+}
+
+/* =========================================================
+   ORDER LIST - TABLE WRAPPER
+========================================================= */
+
+.order-list-page .customer-table-wrapper {
+    width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+}
+
+/*
+   Fixed table layout prevents long product names or customer
+   information from unexpectedly changing column alignment.
+*/
+
+.order-list-page .order-admin-table {
+    width: 100%;
+    min-width: 1180px;
+    table-layout: fixed;
+    border-collapse: collapse;
+    border-spacing: 0;
+    background: #FFFFFF;
+}
+
+/* Column widths */
+.order-list-page .order-admin-table .col-product {
+    width: 29%;
+}
+
+.order-list-page .order-admin-table .col-customer {
+    width: 23%;
+}
+
+.order-list-page .order-admin-table .col-delivery {
+    width: 13%;
+}
+
+.order-list-page .order-admin-table .col-payment {
+    width: 13%;
+}
+
+.order-list-page .order-admin-table .col-total {
+    width: 10%;
+}
+
+.order-list-page .order-admin-table .col-action {
+    width: 12%;
+}
+
+.order-list-page .order-admin-table thead {
+    background: #F8F6F1;
+}
+
+.order-list-page .order-admin-table th {
+    padding: 16px 14px;
+    border-bottom: 1px solid #EAE1D7;
+    color: #8B7A69;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.7px;
+    line-height: 1.5;
+    text-align: left;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+.order-list-page .order-admin-table td {
+    padding: 16px 14px;
+    border-bottom: 1px solid #F0EAE2;
+    color: #49382C;
+    font-size: 13px;
+    line-height: 1.5;
+    text-align: left;
+    vertical-align: middle;
+}
+
+.order-list-page .order-admin-table tbody tr {
+    transition: background 0.2s ease;
+}
+
+.order-list-page .order-admin-table tbody tr:hover {
+    background: #FCFAF7;
+}
+
+.order-list-page .order-admin-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+/* =========================================================
+   ORDER LIST - PRODUCT IMAGE AND DETAILS
+========================================================= */
+
+.order-list-page .admin-order-product {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-width: 0;
+}
+
+.order-list-page .admin-order-product-image,
+.order-list-page .admin-order-image-placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 64px;
+    width: 64px;
+    height: 72px;
+    overflow: hidden;
+    border: 1px solid #EAE1D7;
+    border-radius: 5px;
+    background: #F1EDE5;
+}
+
+.order-list-page .admin-order-product-image {
+    object-fit: contain;
+    object-position: center;
+}
+
+.order-list-page .admin-order-image-placeholder {
+    color: #A89580;
+    font-size: 21px;
+}
+
+.order-list-page .admin-order-product-info {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+    flex: 1 1 auto;
+    width: 0;
+    min-width: 0;
+}
+
+.order-list-page .admin-order-product-info > strong {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    color: #49382C;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.order-list-page .admin-order-extra-items {
+    color: #755B46;
+    font-size: 11px;
+    line-height: 1.4;
+}
+
+.order-list-page .admin-order-id {
+    display: block;
+    width: 100%;
+    color: #8B7A69;
+    font-size: 10px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.order-list-page .admin-order-id strong {
+    color: #49382C;
+    font-weight: 600;
+}
+
+.order-list-page .admin-order-date {
+    color: #A89580;
+    font-size: 10px;
+    line-height: 1.5;
+}
+
+/* =========================================================
+   ORDER LIST - CUSTOMER
+========================================================= */
+
+.order-list-page .order-admin-table .customer-info {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-width: 0;
+}
+
+.order-list-page .order-admin-table .customer-avatar-placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: #F1EDE5;
+    color: #755B46;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.order-list-page .order-admin-table .customer-name {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1 1 auto;
+    width: 0;
+    min-width: 0;
+}
+
+.order-list-page .order-admin-table .customer-name strong {
+    display: block;
+    color: #49382C;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.order-list-page .order-admin-table .customer-name span {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    color: #8B7A69;
+    font-size: 10px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+/* =========================================================
+   ORDER LIST - CUSTOMER REQUEST BADGE
+========================================================= */
+
+.order-list-page .order-request-list-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    max-width: 100%;
+    margin-top: 5px;
+    padding: 5px 7px;
+    border-radius: 4px;
+    background: #FFF3D6;
+    color: #946200;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.order-list-page .order-request-list-badge i {
+    flex: 0 0 auto;
+    font-size: 10px;
+}
+
+/* =========================================================
+   ORDER LIST - STATUS BADGES
+========================================================= */
+
+.order-list-page .admin-order-status-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    max-width: 100%;
+    padding: 7px 9px;
+    border-radius: 4px;
+    background: #F1EDE5;
+    color: #755B46;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1.4;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.order-list-page .status-pending {
+    background: #FFF3D6;
+    color: #946200;
+}
+
+.order-list-page .status-confirmed {
+    background: #E8F0FF;
+    color: #315EA8;
+}
+
+.order-list-page .status-processing {
+    background: #EDE7F6;
+    color: #70519A;
+}
+
+.order-list-page .status-shipped,
+.order-list-page .status-out_for_delivery {
+    background: #E4F2F4;
+    color: #28717A;
+}
+
+.order-list-page .status-delivered {
+    background: #E5F4E8;
+    color: #26733A;
+}
+
+.order-list-page .status-cancelled {
+    background: #FBE7E7;
+    color: #A33B3B;
+}
+
+.order-list-page .status-returned {
+    background: #F3E7E0;
+    color: #8B573A;
+}
+
+/* Payment statuses */
+
+.order-list-page .payment-pending {
+    background: #FFF3D6;
+    color: #946200;
+}
+
+.order-list-page .payment-paid {
+    background: #E5F4E8;
+    color: #26733A;
+}
+
+.order-list-page .payment-failed {
+    background: #FBE7E7;
+    color: #A33B3B;
+}
+
+.order-list-page .payment-refunded {
+    background: #E8F0FF;
+    color: #315EA8;
+}
+
+/* =========================================================
+   ORDER LIST - TOTAL AND ACTION
+========================================================= */
+
+.order-list-page .admin-order-total {
+    display: inline-block;
+    color: #49382C;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.5;
+    white-space: nowrap;
+}
+
+.order-list-page .order-admin-table .customer-action-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 34px;
+    padding: 8px 10px;
+    border: 1px solid #E3D8C8;
+    border-radius: 5px;
+    background: #FFFFFF;
+    color: #755B46;
+    font-family: "Jost", sans-serif;
+    font-size: 10px;
+    font-weight: 500;
+    line-height: 1.4;
+    text-align: center;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: all 0.2s ease;
+}
+
+.order-list-page .order-admin-table .customer-action-btn:hover {
+    border-color: #755B46;
+    background: #755B46;
+    color: #FFFFFF;
+}
+
+/* =========================================================
+   ORDER LIST - EMPTY STATE
+========================================================= */
+
+.order-list-page .order-admin-table .customer-empty-state {
+    padding: 55px 20px;
+    text-align: center;
+}
+
+.order-list-page .order-admin-table .customer-empty-state > div {
+    margin-bottom: 12px;
+    color: #A89580;
+    font-size: 30px;
+}
+
+.order-list-page .order-admin-table .customer-empty-state h3 {
+    margin: 0 0 8px;
+    color: #49382C;
+    font-family: "Cormorant Garamond", serif;
+    font-size: 24px;
+    font-weight: 600;
+}
+
+.order-list-page .order-admin-table .customer-empty-state p {
+    margin: 0;
+    color: #8B7A69;
+    font-size: 13px;
+}
+
+/* =========================================================
+   ORDER LIST - PAGINATION
+========================================================= */
+
+.order-list-page .order-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    width: 100%;
+    padding: 20px 24px;
+    border-top: 1px solid #EAE1D7;
+    background: #FFFFFF;
+}
+
+.order-list-page .order-pagination-info {
+    color: #755B46;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.order-list-page .order-pagination-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.order-list-page .order-page-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 34px;
+    min-height: 34px;
+    padding: 0 10px;
+    border: 1px solid #E3D8C8;
+    border-radius: 4px;
+    background: #FFFFFF;
+    color: #755B46;
+    font-size: 11px;
+    text-decoration: none;
+    transition: all 0.2s ease;
+}
+
+.order-list-page .order-page-link:hover {
+    border-color: #755B46;
+    background: #F1EDE5;
+}
+
+.order-list-page .order-page-link.active {
+    border-color: #755B46;
+    background: #755B46;
+    color: #FFFFFF;
+}
+
+/* =========================================================
+   ORDER DETAIL - PAGE HEADER
+========================================================= */
+
+.order-detail-page {
+    padding-bottom: 40px;
+}
 
 .order-detail-page .order-page-header {
     display: flex;
@@ -62,8 +746,8 @@
 
 .order-detail-page .order-page-header h1 {
     margin: 0 0 7px;
-    color: var(--dark-brown, #49382C);
-    font-family: 'Cormorant Garamond', serif;
+    color: #49382C;
+    font-family: "Cormorant Garamond", serif;
     font-size: 36px;
     font-weight: 600;
     line-height: 1.2;
@@ -83,27 +767,26 @@
     gap: 9px;
     flex-shrink: 0;
     padding: 11px 17px;
-    background: var(--white, #FFFFFF);
-    border: 1px solid var(--sand, #E3D8C8);
+    border: 1px solid #E3D8C8;
     border-radius: 6px;
-    color: var(--dark-brown, #49382C);
-    text-decoration: none;
+    background: #FFFFFF;
+    color: #49382C;
     font-size: 13px;
     font-weight: 600;
+    text-decoration: none;
     white-space: nowrap;
-    transition: background 0.2s ease, color 0.2s ease;
+    transition: all 0.2s ease;
 }
 
 .order-detail-page .order-back-btn:hover {
-    background: var(--dark-brown, #49382C);
-    border-color: var(--dark-brown, #49382C);
-    color: var(--white, #FFFFFF);
+    border-color: #49382C;
+    background: #49382C;
+    color: #FFFFFF;
 }
 
-
-/* =========================================
-   ORDER OVERVIEW CARD
-========================================= */
+/* =========================================================
+   ORDER DETAIL - OVERVIEW
+========================================================= */
 
 .order-detail-page .order-overview-card {
     display: flex;
@@ -114,9 +797,9 @@
     min-width: 0;
     padding: 25px 28px;
     margin-bottom: 26px;
-    background: var(--white, #FFFFFF);
-    border: 1px solid var(--sand, #E3D8C8);
+    border: 1px solid #E3D8C8;
     border-radius: 10px;
+    background: #FFFFFF;
     box-shadow: 0 3px 12px rgba(73, 56, 44, 0.035);
 }
 
@@ -134,9 +817,9 @@
     flex: 0 0 52px;
     width: 52px;
     height: 52px;
-    background: var(--cream, #F1EDE5);
     border-radius: 9px;
-    color: var(--brown, #755B46);
+    background: #F1EDE5;
+    color: #755B46;
     font-size: 20px;
 }
 
@@ -156,7 +839,7 @@
 
 .order-detail-page .order-overview-main h2 {
     margin: 0;
-    color: var(--dark-brown, #49382C);
+    color: #49382C;
     font-size: 23px;
     font-weight: 700;
     line-height: 1.4;
@@ -172,7 +855,7 @@
 
 .order-detail-page .order-overview-main p i {
     margin-right: 5px;
-    color: var(--brown, #755B46);
+    color: #755B46;
 }
 
 .order-detail-page .order-overview-status {
@@ -185,18 +868,17 @@
     align-items: center;
     justify-content: center;
     padding: 8px 15px;
-    background: var(--cream, #F1EDE5);
-    border: 1px solid var(--sand, #E3D8C8);
+    border: 1px solid #E3D8C8;
     border-radius: 20px;
-    color: var(--dark-brown, #49382C);
+    background: #F1EDE5;
+    color: #49382C;
     font-size: 12px;
     font-weight: 700;
 }
 
-
-/* =========================================
-   MAIN TWO-COLUMN LAYOUT
-========================================= */
+/* =========================================================
+   ORDER DETAIL - MAIN GRID
+========================================================= */
 
 .order-detail-page .order-detail-layout {
     display: grid;
@@ -212,22 +894,21 @@
     display: flex;
     flex-direction: column;
     gap: 24px;
-    min-width: 0;
     width: 100%;
+    min-width: 0;
 }
 
-
-/* =========================================
-   PANELS
-========================================= */
+/* =========================================================
+   ORDER DETAIL - PANELS
+========================================================= */
 
 .order-detail-page .order-panel {
     width: 100%;
     min-width: 0;
-    background: var(--white, #FFFFFF);
-    border: 1px solid var(--sand, #E3D8C8);
-    border-radius: 10px;
     overflow: hidden;
+    border: 1px solid #E3D8C8;
+    border-radius: 10px;
+    background: #FFFFFF;
     box-shadow: 0 3px 12px rgba(73, 56, 44, 0.035);
 }
 
@@ -236,8 +917,8 @@
     align-items: center;
     gap: 14px;
     padding: 21px 24px;
+    border-bottom: 1px solid #F1EDE5;
     background: #FCFBF9;
-    border-bottom: 1px solid var(--cream, #F1EDE5);
 }
 
 .order-detail-page .order-panel-icon {
@@ -247,9 +928,9 @@
     flex: 0 0 40px;
     width: 40px;
     height: 40px;
-    background: var(--cream, #F1EDE5);
     border-radius: 8px;
-    color: var(--brown, #755B46);
+    background: #F1EDE5;
+    color: #755B46;
     font-size: 16px;
 }
 
@@ -259,7 +940,7 @@
 
 .order-detail-page .order-panel-header h2 {
     margin: 0;
-    color: var(--dark-brown, #49382C);
+    color: #49382C;
     font-size: 17px;
     font-weight: 700;
     line-height: 1.4;
@@ -272,10 +953,9 @@
     line-height: 1.5;
 }
 
-
-/* =========================================
-   CUSTOMER INFORMATION
-========================================= */
+/* =========================================================
+   ORDER DETAIL - CUSTOMER INFORMATION
+========================================================= */
 
 .order-detail-page .order-information-grid {
     display: grid;
@@ -308,17 +988,16 @@
 }
 
 .order-detail-page .order-information-item strong {
-    color: var(--ink, #29231F);
+    color: #29231F;
     font-size: 14px;
     font-weight: 600;
     line-height: 1.6;
     overflow-wrap: anywhere;
 }
 
-
-/* =========================================
-   SHIPPING ADDRESS
-========================================= */
+/* =========================================================
+   ORDER DETAIL - SHIPPING ADDRESS
+========================================================= */
 
 .order-detail-page .order-address-box {
     padding: 23px 24px;
@@ -331,7 +1010,7 @@
 .order-detail-page .order-address-box strong {
     display: block;
     margin-bottom: 7px;
-    color: var(--dark-brown, #49382C);
+    color: #49382C;
     font-size: 15px;
     font-weight: 700;
 }
@@ -342,10 +1021,9 @@
     line-height: 1.8;
 }
 
-
-/* =========================================
-   ORDERED PRODUCTS
-========================================= */
+/* =========================================================
+   ORDER DETAIL - PRODUCTS TABLE
+========================================================= */
 
 .order-detail-page .order-products-wrapper {
     width: 100%;
@@ -355,6 +1033,7 @@
 
 .order-detail-page .order-products-table {
     width: 100%;
+    min-width: 580px;
     border-collapse: collapse;
     font-size: 13px;
     white-space: nowrap;
@@ -362,7 +1041,7 @@
 
 .order-detail-page .order-products-table th {
     padding: 14px 18px;
-    background: var(--cream, #F1EDE5);
+    background: #F1EDE5;
     color: #5F4B3B;
     font-size: 11px;
     font-weight: 700;
@@ -372,7 +1051,7 @@
 
 .order-detail-page .order-products-table td {
     padding: 19px 18px;
-    border-bottom: 1px solid var(--cream, #F1EDE5);
+    border-bottom: 1px solid #F1EDE5;
     color: #5F4B3B;
     vertical-align: middle;
 }
@@ -394,7 +1073,7 @@
 }
 
 .order-detail-page .order-product-name strong {
-    color: var(--dark-brown, #49382C);
+    color: #49382C;
     font-size: 13px;
     font-weight: 700;
     line-height: 1.5;
@@ -413,7 +1092,7 @@
 }
 
 .order-detail-page .order-subtotal {
-    color: var(--dark-brown, #49382C) !important;
+    color: #49382C !important;
     font-weight: 700;
 }
 
@@ -423,10 +1102,9 @@
     text-align: center;
 }
 
-
-/* =========================================
-   ORDER SUMMARY
-========================================= */
+/* =========================================================
+   ORDER DETAIL - SUMMARY
+========================================================= */
 
 .order-detail-page .order-summary-lines {
     padding: 23px 24px 10px;
@@ -444,7 +1122,7 @@
 }
 
 .order-detail-page .order-summary-line strong {
-    color: var(--dark-brown, #49382C);
+    color: #49382C;
     font-size: 13px;
     font-weight: 600;
     white-space: nowrap;
@@ -460,27 +1138,26 @@
     justify-content: space-between;
     gap: 15px;
     padding: 21px 24px;
-    background: var(--cream, #F1EDE5);
-    border-top: 1px solid var(--sand, #E3D8C8);
+    border-top: 1px solid #E3D8C8;
+    background: #F1EDE5;
 }
 
 .order-detail-page .order-grand-total span {
-    color: var(--dark-brown, #49382C);
+    color: #49382C;
     font-size: 14px;
     font-weight: 700;
 }
 
 .order-detail-page .order-grand-total strong {
-    color: var(--dark-brown, #49382C);
+    color: #49382C;
     font-size: 22px;
     font-weight: 700;
     white-space: nowrap;
 }
 
-
-/* =========================================
-   PAYMENT INFORMATION
-========================================= */
+/* =========================================================
+   ORDER DETAIL - PAYMENT INFORMATION
+========================================================= */
 
 .order-detail-page .order-payment-info {
     display: flex;
@@ -495,7 +1172,7 @@
     gap: 7px;
     min-width: 0;
     padding: 16px 0;
-    border-bottom: 1px solid var(--cream, #F1EDE5);
+    border-bottom: 1px solid #F1EDE5;
 }
 
 .order-detail-page .order-payment-info div:last-child {
@@ -510,17 +1187,16 @@
 }
 
 .order-detail-page .order-payment-info strong {
-    color: var(--ink, #29231F);
+    color: #29231F;
     font-size: 14px;
     font-weight: 600;
     line-height: 1.6;
     overflow-wrap: anywhere;
 }
 
-
-/* =========================================
-   ORDER STATUS
-========================================= */
+/* =========================================================
+   ORDER DETAIL - STATUS FORM
+========================================================= */
 
 .order-detail-page .order-status-current {
     display: flex;
@@ -537,7 +1213,7 @@
 }
 
 .order-detail-page .order-status-current strong {
-    color: var(--dark-brown, #49382C);
+    color: #49382C;
     font-size: 14px;
     font-weight: 700;
     line-height: 1.6;
@@ -555,7 +1231,7 @@
 
 .order-detail-page .order-status-form label {
     margin: 0;
-    color: var(--dark-brown, #49382C);
+    color: #49382C;
     font-size: 13px;
     font-weight: 700;
 }
@@ -565,18 +1241,18 @@
     max-width: 100%;
     min-height: 46px;
     padding: 11px 13px;
-    background: var(--white, #FFFFFF);
-    border: 1px solid var(--sand, #E3D8C8);
+    border: 1px solid #E3D8C8;
     border-radius: 6px;
-    color: var(--ink, #29231F);
+    outline: none;
+    background: #FFFFFF;
+    color: #29231F;
     font-family: inherit;
     font-size: 13px;
-    outline: none;
     cursor: pointer;
 }
 
 .order-detail-page .order-status-form select:focus {
-    border-color: var(--brown, #755B46);
+    border-color: #755B46;
     box-shadow: 0 0 0 3px rgba(117, 91, 70, 0.12);
 }
 
@@ -589,26 +1265,25 @@
     min-height: 46px;
     margin: 5px 0 0;
     padding: 12px 16px;
-    background: var(--dark-brown, #49382C);
-    border: 1px solid var(--dark-brown, #49382C);
+    border: 1px solid #49382C;
     border-radius: 6px;
-    color: var(--white, #FFFFFF);
+    background: #49382C;
+    color: #FFFFFF;
     font-family: inherit;
     font-size: 13px;
     font-weight: 600;
     cursor: pointer;
-    transition: background 0.2s ease, border-color 0.2s ease;
+    transition: all 0.2s ease;
 }
 
 .order-detail-page .order-status-btn:hover {
-    background: var(--brown, #755B46);
-    border-color: var(--brown, #755B46);
+    border-color: #755B46;
+    background: #755B46;
 }
 
-
-/* =========================================
-   LEGACY ORDER DETAIL CLASSES
-========================================= */
+/* =========================================================
+   ORDER DETAIL - LEGACY CLASSES
+========================================================= */
 
 .order-detail-page .customer-summary h2 {
     overflow-wrap: anywhere;
@@ -616,33 +1291,111 @@
 
 .order-detail-page .customer-summary p {
     margin-top: 8px;
-    color: var(--dark-brown, #49382C);
+    color: #49382C;
     font-size: 14px;
 }
 
 .order-detail-page .order-detail-section {
     padding: 20px 0;
     margin-bottom: 20px;
-    border-bottom: 1px solid var(--sand, #E3D8C8);
+    border-bottom: 1px solid #E3D8C8;
 }
 
 .order-detail-page .order-detail-section p {
     margin: 8px 0;
-    color: var(--dark-brown, #49382C);
+    color: #49382C;
     line-height: 1.7;
     overflow-wrap: anywhere;
 }
 
 .order-detail-page .order-detail-section h3 {
     margin-top: 20px;
-    color: var(--dark-brown, #49382C);
+    color: #49382C;
     font-size: 20px;
 }
 
+/* =========================================================
+   RESPONSIVE - ORDER LIST
+========================================================= */
 
-/* =========================================
-   RESPONSIVE LAYOUT
-========================================= */
+@media (max-width: 1400px) {
+    .order-list-page .order-filter-form {
+        grid-template-columns: minmax(220px, 1fr) repeat(2, minmax(150px, 1fr));
+    }
+
+    .order-list-page .order-filter-actions {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 900px) {
+    .order-list-page .order-filter-form {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .order-list-page .order-search-box {
+        grid-column: 1 / -1;
+    }
+
+    .order-list-page .order-filter-actions {
+        grid-column: 1 / -1;
+    }
+
+    .order-list-page .customer-page-header h1 {
+        font-size: 32px;
+    }
+}
+
+@media (max-width: 600px) {
+    .order-list-page .customer-summary {
+        padding: 20px;
+    }
+
+    .order-list-page .customer-summary h2 {
+        font-size: 30px;
+    }
+
+    .order-list-page .order-filter-form {
+        grid-template-columns: minmax(0, 1fr);
+        padding: 16px;
+        gap: 12px;
+    }
+
+    .order-list-page .order-search-box,
+    .order-list-page .order-filter-actions {
+        grid-column: auto;
+    }
+
+    .order-list-page .order-filter-actions {
+        width: 100%;
+    }
+
+    .order-list-page .order-filter-actions .customer-action-btn,
+    .order-list-page .order-clear-filter-btn {
+        flex: 1;
+    }
+
+    .order-list-page .order-pagination {
+        align-items: flex-start;
+        flex-direction: column;
+        padding: 16px;
+    }
+
+    .order-list-page .order-pagination-buttons {
+        gap: 4px;
+    }
+
+    .order-list-page .order-page-link {
+        min-width: 30px;
+        min-height: 30px;
+        padding: 0 7px;
+        font-size: 10px;
+    }
+}
+
+/* =========================================================
+   RESPONSIVE - ORDER DETAIL
+========================================================= */
 
 @media (max-width: 1100px) {
     .order-detail-page .order-detail-layout {
@@ -659,7 +1412,6 @@
         grid-column: 1 / -1;
     }
 }
-
 
 @media (max-width: 700px) {
     .order-detail-page .order-page-header {
@@ -694,7 +1446,7 @@
 
     .order-detail-page .order-information-item {
         padding: 15px 0;
-        border-bottom: 1px solid var(--cream, #F1EDE5) !important;
+        border-bottom: 1px solid #F1EDE5 !important;
     }
 
     .order-detail-page .order-information-item:last-child {
@@ -729,7 +1481,6 @@
         padding: 20px;
     }
 }
-
 
 @media (max-width: 480px) {
     .order-detail-page .order-overview-main {
@@ -785,4 +1536,112 @@
     .order-detail-page .order-status-form {
         padding: 18px 16px;
     }
+}
+
+
+
+/* =========================================
+   RETURN / REFUND MANAGEMENT
+========================================= */
+
+.order-refund-panel {
+    margin-bottom: 24px;
+}
+
+.order-refund-request {
+    padding: 20px 0;
+    border-top: 1px solid #EAE1D7;
+}
+
+.order-refund-request-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 15px;
+}
+
+.order-refund-request-heading strong {
+    color: #49382C;
+    font-size: 14px;
+}
+
+.order-refund-approved-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 11px;
+    border-radius: 30px;
+    background: #E7F2E8;
+    color: #347344;
+    font-size: 10px;
+    font-weight: 600;
+}
+
+.order-refund-request p {
+    color: #755B46;
+    font-size: 12px;
+    line-height: 1.7;
+    margin: 10px 0;
+}
+
+.order-refund-status {
+    display: flex;
+    justify-content: space-between;
+    gap: 15px;
+    padding: 11px 0;
+    border-bottom: 1px solid #F0EAE3;
+    color: #88796D;
+    font-size: 12px;
+}
+
+.order-refund-status strong {
+    color: #49382C;
+    text-align: right;
+}
+
+.order-refund-complete-form {
+    margin-top: 18px;
+}
+
+.order-refund-complete-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    width: 100%;
+    padding: 13px 16px;
+    border: 1px solid #347344;
+    border-radius: 5px;
+    background: #347344;
+    color: #FFFFFF;
+    font-family: 'Jost', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all .2s ease;
+}
+
+.order-refund-complete-button:hover {
+    background: #285A35;
+    border-color: #285A35;
+}
+
+.order-refund-completed-message {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-top: 18px;
+    padding: 13px;
+    border: 1px solid #CDE3D0;
+    border-radius: 5px;
+    background: #E7F2E8;
+    color: #347344;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.order-refund-waiting-message {
+    margin-top: 15px !important;
+    color: #88796D !important;
 }

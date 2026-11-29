@@ -5,6 +5,14 @@ from . import views
 app_name = "checkout"
 
 urlpatterns = [
+    # Buy Now
+    path(
+        "buy-now/<int:product_id>/",
+        views.buy_now,
+        name="buy_now"
+    ),
+
+    # Address
     path(
         "address/",
         views.address_selection,
@@ -23,24 +31,28 @@ urlpatterns = [
         name="edit_address"
     ),
 
+    # Payment
     path(
         "payment/",
         views.payment_selection,
         name="payment"
     ),
 
+    # Order confirmation
     path(
         "confirm/",
         views.confirm_order,
         name="confirm"
     ),
 
+    # Order success
     path(
         "success/<str:order_id>/",
         views.order_success,
         name="order_success"
     ),
 
+    # Cancel checkout
     path(
         "cancel/",
         views.cancel_checkout,

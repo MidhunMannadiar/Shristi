@@ -1,388 +1,563 @@
- {% extends "storefront/base.html" %}
+
+{% extends "storefront/base.html" %}
 
 {% block title %}
-{% if request_type == "cancel" %}
-Cancel Order
-{% else %}
-Return Order
-{% endif %}
-| Shristi
+    {% if request_type == "return" %}
+        Return Request | Shristi
+    {% else %}
+        Cancel Order | Shristi
+    {% endif %}
 {% endblock %}
 
 {% block content %}
 
 <style>
-.order-request-page {
-    max-width: 760px;
-    margin: 60px auto;
-    padding: 0 20px 60px;
-    color: #30251F;
-}
-
-.order-request-card {
-    background: #FFFFFF;
-    border: 1px solid #EAE1D7;
-    border-radius: 8px;
-    padding: 35px;
-}
-
-.order-request-eyebrow {
-    color: #A45D43;
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 2px;
-    text-transform: uppercase;
-}
-
-.order-request-card h1 {
-    margin: 12px 0;
-    font-family: 'Cormorant Garamond', serif;
-    font-size: 42px;
-    font-weight: 500;
-}
-
-.order-request-description {
-    color: #88796D;
-    font-size: 13px;
-    line-height: 1.8;
-    margin-bottom: 25px;
-}
-
-.order-request-order {
-    background: #F7F3ED;
-    border: 1px solid #EAE1D7;
-    border-radius: 5px;
-    padding: 15px;
-    margin-bottom: 25px;
-    font-size: 13px;
-}
-
-.order-request-order strong {
-    color: #A45D43;
-}
-
-.order-request-products {
-    margin-bottom: 25px;
-}
-
-.order-request-products-title {
-    font-size: 12px;
-    font-weight: 600;
-    margin-bottom: 12px;
-}
-
-.order-request-product {
-    display: flex;
-    align-items: center;
-    gap: 15px;
-    padding: 14px 0;
-    border-bottom: 1px solid #EAE1D7;
-}
-
-.order-request-product:first-of-type {
-    border-top: 1px solid #EAE1D7;
-}
-
-.order-request-product-image {
-    width: 72px;
-    height: 82px;
-    object-fit: cover;
-    border-radius: 4px;
-    background: #F7F3ED;
-    flex-shrink: 0;
-}
-
-.order-request-product-name {
-    font-size: 13px;
-    line-height: 1.6;
-    font-weight: 500;
-}
-
-.order-request-product-quantity {
-    color: #88796D;
-    font-size: 12px;
-    margin-top: 5px;
-}
-
-.order-request-card label {
-    display: block;
-    margin-bottom: 10px;
-    font-size: 12px;
-    font-weight: 600;
-}
-
-.order-request-card select,
-.order-request-card textarea {
-    width: 100%;
-    padding: 14px;
-    border: 1px solid #E3D8C8;
-    border-radius: 5px;
-    background: #FFFFFF;
-    color: #30251F;
-    font: inherit;
-    font-size: 13px;
-    outline: none;
-}
-
-.order-request-card select {
-    margin-bottom: 20px;
-    cursor: pointer;
-}
-
-.order-request-card textarea {
-    min-height: 130px;
-    resize: vertical;
-}
-
-.order-request-card select:focus,
-.order-request-card textarea:focus {
-    border-color: #A45D43;
-}
-
-.order-request-custom-reason {
-    margin-top: 5px;
-}
-
-.order-request-custom-reason[hidden] {
-    display: none;
-}
-
-.order-request-help {
-    color: #88796D;
-    font-size: 11px;
-    line-height: 1.6;
-    margin-top: 8px;
-}
-
-.order-request-actions {
-    display: flex;
-    gap: 12px;
-    margin-top: 22px;
-}
-
-.order-request-submit,
-.order-request-back {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 13px 20px;
-    border-radius: 4px;
-    font-size: 12px;
-    font-weight: 600;
-    text-decoration: none;
-    cursor: pointer;
-}
-
-.order-request-submit {
-    background: #A45D43;
-    border: 1px solid #A45D43;
-    color: white;
-}
-
-.order-request-submit:hover {
-    background: #844631;
-}
-
-.order-request-back {
-    background: white;
-    border: 1px solid #E3D8C8;
-    color: #49382C;
-}
-
-@media (max-width: 480px) {
     .order-request-page {
-        margin: 35px auto;
-        padding: 0 14px 40px;
+        background: #F8F6F1;
+        min-height: 75vh;
+        padding: 55px 20px;
+        color: #29231F;
+        font-family: "Jost", sans-serif;
+    }
+
+    .order-request-container {
+        max-width: 680px;
+        margin: 0 auto;
+    }
+
+    .order-request-heading {
+        text-align: center;
+        margin-bottom: 35px;
+    }
+
+    .order-request-heading h1 {
+        font-family: "Cormorant Garamond", serif;
+        font-size: 38px;
+        font-weight: 500;
+        color: #49382C;
+        margin: 0 0 10px;
+    }
+
+    .order-request-heading p {
+        font-size: 13px;
+        color: #88796D;
+        margin: 0;
     }
 
     .order-request-card {
-        padding: 22px;
+        background: #FFFFFF;
+        border: 1px solid #EAE1D7;
+        border-radius: 8px;
+        padding: 35px;
     }
 
-    .order-request-card h1 {
-        font-size: 34px;
+    .order-request-order-info {
+        background: #F8F6F1;
+        border: 1px solid #E3D8C8;
+        border-radius: 5px;
+        padding: 18px;
+        margin-bottom: 25px;
+    }
+
+    .order-request-order-info p {
+        margin: 0 0 8px;
+        font-size: 13px;
+        color: #755B46;
+    }
+
+    .order-request-order-info p:last-child {
+        margin-bottom: 0;
+    }
+
+    .order-request-order-info strong {
+        color: #49382C;
+        font-weight: 600;
+    }
+
+    .order-request-products {
+        margin-bottom: 25px;
+    }
+
+    .order-request-products h3 {
+        font-size: 13px;
+        font-weight: 600;
+        color: #49382C;
+        margin: 0 0 12px;
+    }
+
+    .order-request-product {
+        border-bottom: 1px solid #EAE1D7;
+        padding: 10px 0;
+        font-size: 13px;
+        color: #755B46;
+    }
+
+    .order-request-product:last-child {
+        border-bottom: none;
+    }
+
+    .order-request-field {
+        margin-bottom: 22px;
+    }
+
+    .order-request-card label {
+        display: block;
+        font-size: 13px;
+        font-weight: 600;
+        color: #49382C;
+        margin-bottom: 9px;
+    }
+
+    .order-request-card select,
+    .order-request-card textarea,
+    .order-request-card input[type="file"] {
+        width: 100%;
+        box-sizing: border-box;
+        border: 1px solid #E3D8C8;
+        border-radius: 5px;
+        background: #FFFFFF;
+        color: #49382C;
+        font-family: "Jost", sans-serif;
+        font-size: 13px;
+        padding: 13px;
+        outline: none;
+    }
+
+    .order-request-card select:focus,
+    .order-request-card textarea:focus,
+    .order-request-card input[type="file"]:focus {
+        border-color: #A89580;
+    }
+
+    .order-request-card textarea {
+        resize: vertical;
+        min-height: 130px;
+        line-height: 1.6;
+    }
+
+    .order-request-card input[type="file"] {
+        background: #F8F6F1;
+    }
+
+    .order-request-help {
+        font-size: 11px;
+        color: #88796D;
+        line-height: 1.6;
+        margin: 9px 0 0;
+    }
+
+    .optional-label {
+        color: #88796D;
+        font-size: 11px;
+        font-weight: 400;
+    }
+
+    .order-request-image-upload {
+        margin-top: 25px;
+    }
+
+    #returnImagePreviewContainer {
+        margin-top: 15px;
+    }
+
+    #returnImagePreviewContainer[hidden] {
+        display: none;
+    }
+
+    #returnImagePreview {
+        display: block;
+        width: 130px;
+        height: 140px;
+        object-fit: cover;
+        border-radius: 5px;
+        border: 1px solid #EAE1D7;
+        margin-bottom: 10px;
+    }
+
+    #removeReturnImage {
+        padding: 8px 12px;
+        border: 1px solid #E3D8C8;
+        border-radius: 4px;
+        background: #FFFFFF;
+        color: #755B46;
+        font-family: "Jost", sans-serif;
+        font-size: 11px;
+        cursor: pointer;
     }
 
     .order-request-actions {
-        flex-direction: column;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 15px;
+        margin-top: 30px;
     }
 
-    .order-request-product-image {
-        width: 62px;
-        height: 72px;
+    .order-request-back {
+        color: #755B46;
+        font-size: 12px;
+        text-decoration: none;
     }
-}
+
+    .order-request-back:hover {
+        color: #49382C;
+        text-decoration: underline;
+    }
+
+    .order-request-submit {
+        border: none;
+        border-radius: 4px;
+        background: #755B46;
+        color: #FFFFFF;
+        padding: 13px 24px;
+        font-family: "Jost", sans-serif;
+        font-size: 12px;
+        letter-spacing: 0.4px;
+        cursor: pointer;
+        transition: background 0.2s ease;
+    }
+
+    .order-request-submit:hover {
+        background: #49382C;
+    }
+
+    .order-request-warning {
+        background: #F8F6F1;
+        border-left: 3px solid #A89580;
+        padding: 13px 15px;
+        color: #755B46;
+        font-size: 12px;
+        line-height: 1.6;
+        margin-bottom: 25px;
+    }
+
+    @media (max-width: 600px) {
+        .order-request-page {
+            padding: 35px 15px;
+        }
+
+        .order-request-heading h1 {
+            font-size: 32px;
+        }
+
+        .order-request-card {
+            padding: 22px;
+        }
+
+        .order-request-actions {
+            flex-direction: column-reverse;
+            align-items: stretch;
+        }
+
+        .order-request-submit {
+            width: 100%;
+        }
+
+        .order-request-back {
+            text-align: center;
+        }
+    }
 </style>
 
-<main class="order-request-page">
+<div class="order-request-page">
+    <div class="order-request-container">
 
-    <section class="order-request-card">
+        <div class="order-request-heading">
+            <h1>
+                {% if request_type == "return" %}
+                    Return Request
+                {% else %}
+                    Cancel Order
+                {% endif %}
+            </h1>
 
-        <span class="order-request-eyebrow">
-            Shristi · Order Support
-        </span>
-
-        <h1>
-            {% if request_type == "cancel" %}
-                Request Cancellation
-            {% else %}
-                Request Return
-            {% endif %}
-        </h1>
-
-        <p class="order-request-description">
-            {% if request_type == "cancel" %}
-                Please select a reason for cancelling your order.
-                Your request will be reviewed by our team.
-            {% else %}
-                Please select a reason for returning your order.
-                Your request will be reviewed by our team.
-            {% endif %}
-        </p>
-
-        <div class="order-request-order">
-            Order ID:
-            <strong>#{{ order.order_id }}</strong>
+            <p>
+                {% if request_type == "return" %}
+                    Tell us why you would like to return your order.
+                {% else %}
+                    Tell us why you would like to cancel your order.
+                {% endif %}
+            </p>
         </div>
 
-        <div class="order-request-products">
+        <div class="order-request-card">
 
-            <p class="order-request-products-title">
-                Products in this order
-            </p>
+            <div class="order-request-order-info">
+                <p>
+                    <strong>Order ID:</strong>
+                    {{ order.order_id }}
+                </p>
 
-            {% for item in order.items.all %}
+                <p>
+                    <strong>Order Date:</strong>
+                    {{ order.order_date|date:"d M Y" }}
+                </p>
+            </div>
 
-                <div class="order-request-product">
+            <div class="order-request-products">
+                <h3>Products in this order</h3>
 
-                    {% if item.product_image %}
-                        <img
-                            src="{{ MEDIA_URL }}{{ item.product_image }}"
-                            alt="{{ item.product_name }}"
-                            class="order-request-product-image"
-                        >
-                    {% endif %}
-
-                    <div>
-                        <div class="order-request-product-name">
-                            {{ item.product_name }}
-                        </div>
-
-                        <div class="order-request-product-quantity">
-                            Quantity: {{ item.quantity }}
-                        </div>
+                {% for item in order.items.all %}
+                    <div class="order-request-product">
+                        {{ item.product_name }}
+                        <span>
+                            &nbsp;× {{ item.quantity }}
+                        </span>
                     </div>
+                {% empty %}
+                    <div class="order-request-product">
+                        Product information is unavailable.
+                    </div>
+                {% endfor %}
+            </div>
 
+            <div class="order-request-warning">
+                {% if request_type == "return" %}
+                    Please provide a reason for your return.
+                    You may also upload a product photo to help
+                    our team review your request.
+                {% else %}
+                    Please provide a reason for cancelling
+                    your order. Your request will be reviewed
+                    by our team.
+                {% endif %}
+            </div>
+
+            <form
+                method="POST"
+                id="orderRequestForm"
+                enctype="multipart/form-data"
+            >
+                {% csrf_token %}
+
+                <div class="order-request-field">
+                    <label for="reason">
+                        Reason
+                    </label>
+
+                    <select
+                        id="reason"
+                        name="reason"
+                        required
+                    >
+                        <option value="">
+                            Select a reason
+                        </option>
+
+                        {% if request_type == "return" %}
+                            <option value="Wrong product received">
+                                Wrong product received
+                            </option>
+
+                            <option value="Product damaged">
+                                Product damaged
+                            </option>
+
+                            <option value="Product not as described">
+                                Product not as described
+                            </option>
+
+                            <option value="Quality issue">
+                                Quality issue
+                            </option>
+
+                            <option value="Changed my mind">
+                                Changed my mind
+                            </option>
+
+                            <option value="Other">
+                                Other reason
+                            </option>
+                        {% else %}
+                            <option value="Ordered by mistake">
+                                Ordered by mistake
+                            </option>
+
+                            <option value="Found a better product">
+                                Found a better product
+                            </option>
+
+                            <option value="Delivery taking too long">
+                                Delivery taking too long
+                            </option>
+
+                            <option value="Changed my mind">
+                                Changed my mind
+                            </option>
+
+                            <option value="Other">
+                                Other reason
+                            </option>
+                        {% endif %}
+                    </select>
                 </div>
 
-            {% empty %}
+                <div
+                    class="order-request-field"
+                    id="customReasonContainer"
+                    hidden
+                >
+                    <label for="customReason">
+                        Please explain
+                    </label>
 
-                <p class="order-request-help">
-                    No product details are available for this order.
-                </p>
+                    <textarea
+                        id="customReason"
+                        name="custom_reason"
+                        maxlength="2000"
+                        placeholder="Please explain your reason..."
+                    ></textarea>
+                </div>
 
-            {% endfor %}
+                {% if request_type == "return" %}
+                    <div class="order-request-field order-request-image-upload">
+                        <label for="returnImage">
+                            Product Image
+                            <span class="optional-label">
+                                (Optional)
+                            </span>
+                        </label>
 
-        </div>
+                        <input
+                            type="file"
+                            id="returnImage"
+                            name="return_image"
+                            accept="image/jpeg,image/png,image/webp"
+                        >
 
-        <form method="POST" id="orderRequestForm">
-            {% csrf_token %}
+                        <p class="order-request-help">
+                            You may upload a photo of the product
+                            to help our team review your return
+                            request. JPG, PNG, or WEBP only.
+                            Maximum file size: 5 MB.
+                        </p>
 
-            <label for="reasonChoice">
-                {% if request_type == "cancel" %}
-                    Reason for cancellation
-                {% else %}
-                    Reason for return
+                        <div id="returnImagePreviewContainer" hidden>
+                            <img
+                                id="returnImagePreview"
+                                src=""
+                                alt="Selected return product image"
+                            >
+
+                            <button
+                                type="button"
+                                id="removeReturnImage"
+                            >
+                                Remove Image
+                            </button>
+                        </div>
+                    </div>
                 {% endif %}
-            </label>
 
-            <select
-                id="reasonChoice"
-                name="reason_choice"
-                required
-            >
-                <option value="">Select a reason</option>
-
-                {% for value, label in reason_options %}
-                    <option
-                        value="{{ value }}"
-                        {% if selected_reason == value %}selected{% endif %}
+                <div class="order-request-actions">
+                    <a
+                        class="order-request-back"
+                        href="{% url 'orders:customer_order_detail' order.order_id %}"
                     >
-                        {{ label }}
-                    </option>
-                {% endfor %}
-            </select>
+                        ← Back to Order
+                    </a>
 
-            <div
-                class="order-request-custom-reason"
-                id="customReasonContainer"
-                {% if selected_reason != "other" %}hidden{% endif %}
-            >
+                    <button
+                        type="submit"
+                        class="order-request-submit"
+                    >
+                        {% if request_type == "return" %}
+                            Submit Return Request
+                        {% else %}
+                            Submit Cancellation Request
+                        {% endif %}
+                    </button>
+                </div>
 
-                <label for="customReason">
-                    Please explain your reason
-                </label>
-
-                <textarea
-                    id="customReason"
-                    name="custom_reason"
-                    maxlength="2000"
-                    placeholder="Please describe your reason..."
-                >{{ custom_reason }}</textarea>
-
-                <p class="order-request-help">
-                    Please provide a short explanation so our team
-                    can review your request.
-                </p>
-
-            </div>
-
-            <div class="order-request-actions">
-
-                <button
-                    type="submit"
-                    class="order-request-submit"
-                >
-                    Submit Request
-                </button>
-
-                <a
-                    href="{% url 'orders:customer_order_detail' order.order_id %}"
-                    class="order-request-back"
-                >
-                    Go Back
-                </a>
-
-            </div>
-
-        </form>
-
-    </section>
-
-</main>
+            </form>
+        </div>
+    </div>
+</div>
 
 <script>
 document.addEventListener("DOMContentLoaded", function () {
-    const reasonChoice = document.getElementById("reasonChoice");
-    const customReasonContainer = document.getElementById(
-        "customReasonContainer"
-    );
-    const customReason = document.getElementById("customReason");
+    const reasonSelect = document.getElementById("reason");
+    const customReasonContainer =
+        document.getElementById("customReasonContainer");
+    const customReasonInput =
+        document.getElementById("customReason");
 
     function toggleCustomReason() {
-        const isOther = reasonChoice.value === "other";
-
-        customReasonContainer.hidden = !isOther;
-        customReason.required = isOther;
-
-        if (!isOther) {
-            customReason.value = "";
+        if (reasonSelect.value === "Other") {
+            customReasonContainer.hidden = false;
+            customReasonInput.required = true;
+        } else {
+            customReasonContainer.hidden = true;
+            customReasonInput.required = false;
+            customReasonInput.value = "";
         }
     }
 
-    reasonChoice.addEventListener("change", toggleCustomReason);
-
+    reasonSelect.addEventListener("change", toggleCustomReason);
     toggleCustomReason();
+
+    const returnImageInput =
+        document.getElementById("returnImage");
+
+    const previewContainer =
+        document.getElementById("returnImagePreviewContainer");
+
+    const previewImage =
+        document.getElementById("returnImagePreview");
+
+    const removeImageButton =
+        document.getElementById("removeReturnImage");
+
+    if (returnImageInput) {
+        let previewUrl = "";
+
+        returnImageInput.addEventListener("change", function () {
+            const file = this.files[0];
+
+            if (!file) {
+                return;
+            }
+
+            const allowedTypes = [
+                "image/jpeg",
+                "image/png",
+                "image/webp"
+            ];
+
+            if (!allowedTypes.includes(file.type)) {
+                alert("Please select a JPG, PNG, or WEBP image.");
+                this.value = "";
+                previewContainer.hidden = true;
+                return;
+            }
+
+            if (file.size > 5 * 1024 * 1024) {
+                alert("Image size must be 5 MB or less.");
+                this.value = "";
+                previewContainer.hidden = true;
+                return;
+            }
+
+            if (previewUrl) {
+                URL.revokeObjectURL(previewUrl);
+            }
+
+            previewUrl = URL.createObjectURL(file);
+            previewImage.src = previewUrl;
+            previewContainer.hidden = false;
+        });
+
+        removeImageButton.addEventListener("click", function () {
+            returnImageInput.value = "";
+            previewImage.src = "";
+            previewContainer.hidden = true;
+
+            if (previewUrl) {
+                URL.revokeObjectURL(previewUrl);
+                previewUrl = "";
+            }
+        });
+    }
 });
 </script>
 

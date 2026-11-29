@@ -23,7 +23,6 @@
         box-sizing: border-box;
     }
 
-
     /* =========================================
        PAGE HEADER
     ========================================= */
@@ -77,9 +76,8 @@
         font-weight: 600;
     }
 
-
     /* =========================================
-       ORDERS TABLE CARD
+       ORDERS CARD
     ========================================= */
 
     .my-orders-card {
@@ -93,10 +91,14 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 15px;
+        gap: 20px;
         padding: 22px 25px;
         background: #FCFBF9;
         border-bottom: 1px solid #E3D8C8;
+    }
+
+    .my-orders-card-heading {
+        flex-shrink: 0;
     }
 
     .my-orders-card-top h2 {
@@ -113,6 +115,116 @@
         line-height: 1.5;
     }
 
+    /* =========================================
+       SEARCH AND FILTER TOOLBAR
+    ========================================= */
+
+    .my-orders-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 10px;
+        flex: 1;
+        min-width: 0;
+        flex-wrap: wrap;
+    }
+
+    .my-orders-search {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex: 1;
+        min-width: 180px;
+        max-width: 340px;
+    }
+
+    .my-orders-search input,
+    .my-orders-sort select {
+        min-height: 42px;
+        padding: 10px 12px;
+        background: #FFFFFF;
+        border: 1px solid #E3D8C8;
+        border-radius: 4px;
+        color: #49382C;
+        font-family: inherit;
+        font-size: 12px;
+        outline: none;
+    }
+
+    .my-orders-search input {
+        width: 100%;
+    }
+
+    .my-orders-search input:focus,
+    .my-orders-sort select:focus {
+        border-color: #A89580;
+    }
+
+    .my-orders-search button,
+    .my-orders-toolbar button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        min-height: 42px;
+        padding: 10px 13px;
+        background: #49382C;
+        border: 1px solid #49382C;
+        border-radius: 4px;
+        color: #FFFFFF;
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background 0.2s ease;
+    }
+
+    .my-orders-search button:hover,
+    .my-orders-toolbar button:hover {
+        background: #755B46;
+        border-color: #755B46;
+    }
+
+    .my-orders-sort {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-shrink: 0;
+    }
+
+    .my-orders-sort select {
+        max-width: 175px;
+        cursor: pointer;
+    }
+
+    .my-orders-clear-filter {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 42px;
+        padding: 10px 13px;
+        background: transparent;
+        border: 1px solid #E3D8C8;
+        border-radius: 4px;
+        color: #755B46;
+        font-size: 12px;
+        font-weight: 600;
+        text-decoration: none;
+        white-space: nowrap;
+        transition: background 0.2s ease,
+                    color 0.2s ease;
+    }
+
+    .my-orders-clear-filter:hover {
+        background: #F1EDE5;
+        color: #49382C;
+    }
+
+    /* =========================================
+       TABLE
+    ========================================= */
+
     .my-orders-table-wrap {
         width: 100%;
         overflow-x: auto;
@@ -120,7 +232,7 @@
 
     .my-orders-table {
         width: 100%;
-        min-width: 760px;
+        min-width: 850px;
         border-collapse: collapse;
     }
 
@@ -155,25 +267,77 @@
         border-bottom: none;
     }
 
-
     /* =========================================
-       ORDER ID AND DATE
+       PRODUCT IMAGE AND DETAILS
     ========================================= */
 
-    .my-order-id {
+    .my-orders-product {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        min-width: 280px;
+    }
+
+    .my-orders-product-image {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 64px;
+        width: 64px;
+        height: 72px;
+        overflow: hidden;
+        background: #F1EDE5;
+        border: 1px solid #E3D8C8;
+        border-radius: 4px;
+        color: #A89580;
+        font-size: 20px;
+    }
+
+    .my-orders-product-image img {
         display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    .my-orders-product-info {
+        min-width: 0;
+    }
+
+    .my-orders-product-name {
+        display: block;
+        max-width: 260px;
         color: #49382C;
         font-size: 13px;
         font-weight: 700;
+        line-height: 1.5;
+        overflow-wrap: anywhere;
+    }
+
+    .my-orders-product-extra {
+        display: block;
+        margin-top: 4px;
+        color: #756354;
+        font-size: 11px;
+    }
+
+    .my-orders-product-order-id {
+        display: block;
+        margin-top: 7px;
+        color: #756354;
+        font-size: 11px;
         white-space: nowrap;
     }
+
+    /* =========================================
+       DATE
+    ========================================= */
 
     .my-order-date {
         color: #756354;
         font-size: 13px;
         white-space: nowrap;
     }
-
 
     /* =========================================
        STATUS BADGES
@@ -263,7 +427,6 @@
         color: #8A6428;
     }
 
-
     /* =========================================
        ORDER TOTAL
     ========================================= */
@@ -274,7 +437,6 @@
         font-weight: 700;
         white-space: nowrap;
     }
-
 
     /* =========================================
        VIEW ORDER BUTTON
@@ -305,6 +467,52 @@
         color: #FFFFFF;
     }
 
+    /* =========================================
+       PAGINATION
+    ========================================= */
+
+    .my-orders-pagination {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 15px;
+        padding: 20px 25px;
+        border-top: 1px solid #E3D8C8;
+        color: #756354;
+        font-size: 12px;
+    }
+
+    .my-orders-pagination-links {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .my-orders-pagination a,
+    .my-orders-pagination .page-current,
+    .my-orders-pagination .page-disabled {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 36px;
+        min-height: 36px;
+        padding: 8px 11px;
+        border: 1px solid #E3D8C8;
+        border-radius: 4px;
+        color: #49382C;
+        text-decoration: none;
+    }
+
+    .my-orders-pagination a:hover,
+    .my-orders-pagination .page-current {
+        background: #49382C;
+        border-color: #49382C;
+        color: #FFFFFF;
+    }
+
+    .my-orders-pagination .page-disabled {
+        opacity: 0.4;
+    }
 
     /* =========================================
        EMPTY STATE
@@ -313,8 +521,6 @@
     .my-orders-empty {
         padding: 65px 25px;
         background: #FFFFFF;
-        border: 1px solid #E3D8C8;
-        border-radius: 8px;
         text-align: center;
     }
 
@@ -366,10 +572,25 @@
         border-color: #755B46;
     }
 
-
     /* =========================================
        RESPONSIVE
     ========================================= */
+
+    @media (max-width: 1100px) {
+        .my-orders-card-top {
+            align-items: flex-start;
+            flex-direction: column;
+        }
+
+        .my-orders-toolbar {
+            width: 100%;
+            justify-content: flex-start;
+        }
+
+        .my-orders-search {
+            max-width: none;
+        }
+    }
 
     @media (max-width: 768px) {
         .my-orders-page {
@@ -399,6 +620,12 @@
         .my-orders-table td {
             padding: 17px;
         }
+
+        .my-orders-pagination {
+            align-items: flex-start;
+            flex-direction: column;
+            padding: 18px 20px;
+        }
     }
 
     @media (max-width: 480px) {
@@ -423,6 +650,24 @@
             padding: 17px 16px;
         }
 
+        .my-orders-toolbar {
+            align-items: stretch;
+            flex-direction: column;
+        }
+
+        .my-orders-search {
+            min-width: 0;
+        }
+
+        .my-orders-sort {
+            width: 100%;
+        }
+
+        .my-orders-sort select {
+            flex: 1;
+            max-width: none;
+        }
+
         .my-orders-empty {
             padding: 50px 18px;
         }
@@ -435,46 +680,192 @@
 
 <main class="my-orders-page">
 
+    <!-- PAGE HEADER -->
     <header class="my-orders-header">
 
         <div class="my-orders-heading">
-            <span class="my-orders-eyebrow">Your Shristi Account</span>
+
+            <span class="my-orders-eyebrow">
+                Your Shristi Account
+            </span>
 
             <h1>My Orders</h1>
 
             <p class="my-orders-description">
                 View your order history and keep track of your purchases.
             </p>
+
         </div>
 
-        {% if orders %}
+        {% if total_orders %}
             <div class="my-orders-count">
-                {{ orders|length }} order{{ orders|length|pluralize }}
+                {{ total_orders }} order{{ total_orders|pluralize }}
             </div>
         {% endif %}
 
     </header>
 
 
-    {% if orders %}
+    <!-- ORDERS CARD -->
+    <section class="my-orders-card">
 
-        <section class="my-orders-card">
+        <!-- SEARCH AND FILTER HEADER -->
+        <div class="my-orders-card-top">
 
-            <div class="my-orders-card-top">
-                <div>
-                    <h2>Order History</h2>
-                    <p>Your recent purchases from Shristi</p>
-                </div>
+            <div class="my-orders-card-heading">
+
+                <h2>Order History</h2>
+
+                <p>
+                    {% if total_orders %}
+                        Showing {{ total_orders }} order{{ total_orders|pluralize }}
+                    {% else %}
+                        Search your previous purchases
+                    {% endif %}
+                </p>
+
             </div>
 
 
+            <!-- SEARCH, SORT AND FILTER FORM -->
+            <form method="GET" class="my-orders-toolbar">
+
+                <!-- SEARCH -->
+                <div class="my-orders-search">
+
+                    <input
+                        type="search"
+                        name="q"
+                        value="{{ search_query }}"
+                        placeholder="Search order ID or product..."
+                        aria-label="Search orders"
+                    >
+
+                    <button type="submit">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        Search
+                    </button>
+
+                </div>
+
+
+                <!-- SORT -->
+                <div class="my-orders-sort">
+
+                    <select name="sort" aria-label="Sort orders">
+
+                        <option value="latest"
+                            {% if sort_by == "latest" %}selected{% endif %}>
+                            Latest
+                        </option>
+
+                        <option value="oldest"
+                            {% if sort_by == "oldest" %}selected{% endif %}>
+                            Oldest
+                        </option>
+
+                        <option value="total_high"
+                            {% if sort_by == "total_high" %}selected{% endif %}>
+                            Total: High to Low
+                        </option>
+
+                        <option value="total_low"
+                            {% if sort_by == "total_low" %}selected{% endif %}>
+                            Total: Low to High
+                        </option>
+
+                    </select>
+
+                </div>
+
+
+                <!-- DELIVERY / ORDER STATUS -->
+                <div class="my-orders-sort">
+
+                    <select
+                        name="delivery_status"
+                        aria-label="Filter by delivery status"
+                    >
+
+                        <option value="">
+                            All Delivery Statuses
+                        </option>
+
+                        {% for value, label in delivery_status_choices %}
+
+                            <option
+                                value="{{ value }}"
+                                {% if delivery_status == value %}selected{% endif %}
+                            >
+                                {{ label }}
+                            </option>
+
+                        {% endfor %}
+
+                    </select>
+
+                </div>
+
+
+                <!-- PAYMENT STATUS -->
+                <div class="my-orders-sort">
+
+                    <select
+                        name="payment_status"
+                        aria-label="Filter by payment status"
+                    >
+
+                        <option value="">
+                            All Payment Statuses
+                        </option>
+
+                        {% for value, label in payment_status_choices %}
+
+                            <option
+                                value="{{ value }}"
+                                {% if payment_status == value %}selected{% endif %}
+                            >
+                                {{ label }}
+                            </option>
+
+                        {% endfor %}
+
+                    </select>
+
+                </div>
+
+
+                <!-- APPLY FILTERS -->
+                <button type="submit">
+                    <i class="fa-solid fa-filter"></i>
+                    Apply
+                </button>
+
+
+                <!-- CLEAR FILTERS -->
+                {% if search_query or delivery_status or payment_status or sort_by != "latest" %}
+
+                    <a href="?" class="my-orders-clear-filter">
+                        Clear
+                    </a>
+
+                {% endif %}
+
+            </form>
+
+        </div>
+
+
+        {% if orders %}
+
+            <!-- ORDERS TABLE -->
             <div class="my-orders-table-wrap">
 
                 <table class="my-orders-table">
 
                     <thead>
                         <tr>
-                            <th>ORDER</th>
+                            <th>PRODUCT / ORDER</th>
                             <th>DATE</th>
                             <th>ORDER STATUS</th>
                             <th>PAYMENT</th>
@@ -489,39 +880,103 @@
 
                             <tr>
 
+                                <!-- PRODUCT IMAGE AND NAME -->
                                 <td>
-                                    <span class="my-order-id">
-                                        {{ order.order_id }}
-                                    </span>
+
+                                    <div class="my-orders-product">
+
+                                        <div class="my-orders-product-image">
+
+                                            {% if order.first_item_image_url %}
+
+                                                <img
+                                                    src="{{ order.first_item_image_url }}"
+                                                    alt="{{ order.first_item.product_name }}"
+                                                    loading="lazy"
+                                                >
+
+                                            {% else %}
+
+                                                <i class="fa-solid fa-image"></i>
+
+                                            {% endif %}
+
+                                        </div>
+
+                                        <div class="my-orders-product-info">
+
+                                            {% if order.first_item %}
+
+                                                <span class="my-orders-product-name">
+                                                    {{ order.first_item.product_name }}
+                                                </span>
+
+                                                {% if order.additional_item_count %}
+
+                                                    <span class="my-orders-product-extra">
+                                                        + {{ order.additional_item_count }}
+                                                        more item{{ order.additional_item_count|pluralize }}
+                                                    </span>
+
+                                                {% endif %}
+
+                                            {% else %}
+
+                                                <span class="my-orders-product-name">
+                                                    Order items unavailable
+                                                </span>
+
+                                            {% endif %}
+
+                                            <span class="my-orders-product-order-id">
+                                                Order ID: {{ order.order_id }}
+                                            </span>
+
+                                        </div>
+
+                                    </div>
+
                                 </td>
 
+
+                                <!-- ORDER DATE -->
                                 <td>
                                     <span class="my-order-date">
                                         {{ order.order_date|date:"d M Y" }}
                                     </span>
                                 </td>
 
+
+                                <!-- ORDER STATUS -->
                                 <td>
                                     <span class="my-order-status status-{{ order.status|slugify }}">
                                         {{ order.get_status_display }}
                                     </span>
                                 </td>
 
+
+                                <!-- PAYMENT STATUS -->
                                 <td>
                                     <span class="my-order-status payment-{{ order.payment_status|slugify }}">
                                         {{ order.get_payment_status_display }}
                                     </span>
                                 </td>
 
+
+                                <!-- ORDER TOTAL -->
                                 <td>
                                     <span class="my-order-total">
                                         ₹{{ order.grand_total|floatformat:2 }}
                                     </span>
                                 </td>
 
+
+                                <!-- VIEW ORDER -->
                                 <td>
-                                    <a class="my-order-action"
-                                       href="{% url 'customer_orders:order_detail' order.order_id %}">
+                                    <a
+                                        class="my-order-action"
+                                        href="{% url 'customer_orders:order_detail' order.order_id %}"
+                                    >
                                         View Order
                                         <i class="fa-solid fa-arrow-right"></i>
                                     </a>
@@ -537,30 +992,120 @@
 
             </div>
 
-        </section>
 
-    {% else %}
+            <!-- PAGINATION -->
+            {% if page_obj.paginator.num_pages > 1 %}
 
-        <section class="my-orders-empty">
+                <div class="my-orders-pagination">
 
-            <div class="my-orders-empty-icon">
-                <i class="fa-solid fa-bag-shopping"></i>
-            </div>
+                    <div>
+                        Page {{ page_obj.number }}
+                        of {{ page_obj.paginator.num_pages }}
+                    </div>
 
-            <h2>No Orders Yet</h2>
+                    <div class="my-orders-pagination-links">
 
-            <p>
-                You haven't placed any orders yet.<br>
-                Explore our collection and find something special.
-            </p>
+                        {% if page_obj.has_previous %}
 
-            <a href="{% url 'storefront:home' %}">
-                Continue Shopping
-            </a>
+                            <a
+                                href="?q={{ search_query|urlencode }}&sort={{ sort_by|urlencode }}&delivery_status={{ delivery_status|urlencode }}&payment_status={{ payment_status|urlencode }}&page={{ page_obj.previous_page_number }}"
+                                aria-label="Previous page"
+                            >
+                                <i class="fa-solid fa-chevron-left"></i>
+                            </a>
 
-        </section>
+                        {% else %}
 
-    {% endif %}
+                            <span class="page-disabled">
+                                <i class="fa-solid fa-chevron-left"></i>
+                            </span>
+
+                        {% endif %}
+
+
+                        <span class="page-current">
+                            {{ page_obj.number }}
+                        </span>
+
+
+                        {% if page_obj.has_next %}
+
+                            <a
+                                href="?q={{ search_query|urlencode }}&sort={{ sort_by|urlencode }}&delivery_status={{ delivery_status|urlencode }}&payment_status={{ payment_status|urlencode }}&page={{ page_obj.next_page_number }}"
+                                aria-label="Next page"
+                            >
+                                <i class="fa-solid fa-chevron-right"></i>
+                            </a>
+
+                        {% else %}
+
+                            <span class="page-disabled">
+                                <i class="fa-solid fa-chevron-right"></i>
+                            </span>
+
+                        {% endif %}
+
+                    </div>
+
+                </div>
+
+            {% endif %}
+
+
+        {% else %}
+
+            <!-- EMPTY STATE -->
+            <section class="my-orders-empty">
+
+                <div class="my-orders-empty-icon">
+
+                    {% if search_query or delivery_status or payment_status %}
+
+                        <i class="fa-solid fa-magnifying-glass"></i>
+
+                    {% else %}
+
+                        <i class="fa-solid fa-bag-shopping"></i>
+
+                    {% endif %}
+
+                </div>
+
+
+                {% if search_query or delivery_status or payment_status %}
+
+                    <h2>No Matching Orders</h2>
+
+                    <p>
+                        We couldn't find any orders matching your search
+                        or selected filters.<br>
+                        Try changing your search or filters.
+                    </p>
+
+                    <a href="?">
+                        Clear Search and Filters
+                    </a>
+
+                {% else %}
+
+                    <h2>No Orders Yet</h2>
+
+                    <p>
+                        You haven't placed any orders yet.<br>
+                        Explore our collection and find something special.
+                    </p>
+
+                    <a href="{% url 'storefront:home' %}">
+                        Continue Shopping
+                    </a>
+
+                {% endif %}
+
+            </section>
+
+        {% endif %}
+
+    </section>
 
 </main>
 

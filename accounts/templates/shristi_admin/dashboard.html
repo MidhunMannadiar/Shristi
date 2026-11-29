@@ -32,16 +32,16 @@
     </div>
 
 
-    <div class="stat-card">
-        <div class="stat-card-top">
-            <span>Total Orders</span>
-            <span class="stat-icon">▣</span>
-        </div>
-
-        <h2>0</h2>
-        <p>Orders received</p>
+<div class="stat-card">
+    <div class="stat-card-top">
+        <span>Total Orders</span>
+        <span class="stat-icon">▣</span>
     </div>
 
+    <h2>{{ total_orders }}</h2>
+    <p>Orders received</p>
+</div>
+    
 <div class="stat-card">
     <div class="stat-card-top">
         <span><a href="{% url 'products:product_list' %}">Total Products</a></span>

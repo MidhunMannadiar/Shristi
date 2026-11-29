@@ -162,10 +162,20 @@
             </a>
         </div>
 
-        <a href="{% url 'cart:cart_detail' %}" class="back-to-cart">
-            <i class="fa-solid fa-arrow-left"></i>
-            Back to Cart
-        </a>
+        {% if is_direct_buy and direct_buy_product %}
+    <a
+        href="{% url 'storefront:product_detail' direct_buy_product.slug %}"
+        class="back-to-cart"
+    >
+        <i class="fa-solid fa-arrow-left"></i>
+        Back to Product
+    </a>
+{% else %}
+    <a href="{% url 'cart:cart_detail' %}" class="back-to-cart">
+        <i class="fa-solid fa-arrow-left"></i>
+        Back to Cart
+    </a>
+{% endif %}
 
     </section>
 

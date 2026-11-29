@@ -34,7 +34,10 @@
                 </div>
 
                 <!-- Zoom Preview Panel -->
-                <div class="product-zoom-preview" id="productZoomPreview"></div>
+                <div
+                    class="product-zoom-preview"
+                    id="productZoomPreview"
+                ></div>
 
             </div>
 
@@ -47,7 +50,10 @@
                         class="product-thumbnail active"
                         data-image="{{ product.main_image.url }}"
                     >
-                        <img src="{{ product.main_image.url }}" alt="{{ product.name }}">
+                        <img
+                            src="{{ product.main_image.url }}"
+                            alt="{{ product.name }}"
+                        >
                     </button>
                 {% endif %}
 
@@ -79,8 +85,6 @@
                 {{ product.name }}
             </h1>
 
-            <!-- Rating will be added later -->
-
             <!-- PRODUCT PRICE -->
             <div class="product-price">
 
@@ -102,23 +106,34 @@
 
             <!-- STOCK STATUS -->
             <div class="product-stock-status">
+
                 {% if product.stock == 0 %}
-                    <span class="out-of-stock">Out of Stock</span>
+                    <span class="out-of-stock">
+                        Out of Stock
+                    </span>
+
                 {% elif product.stock <= 5 %}
                     <span class="low-stock-warning">
                         Only {{ product.stock }} left
                     </span>
+
                 {% else %}
-                    <span class="in-stock">In Stock</span>
+                    <span class="in-stock">
+                        In Stock
+                    </span>
                 {% endif %}
+
             </div>
 
             <!-- PURCHASE ACTIONS -->
             <div class="product-purchase-actions">
 
+                <!-- QUANTITY SELECTOR -->
                 <div class="product-quantity">
 
-                    <label for="productQuantity">Quantity</label>
+                    <label for="productQuantity">
+                        Quantity
+                    </label>
 
                     <div class="quantity-selector">
 
@@ -183,14 +198,37 @@
 
                 </form>
 
-                <!-- BUY NOW -->
-                <button
-                    type="button"
-                    class="buy-now-button"
-                    {% if product.stock == 0 %}disabled{% endif %}
+                <!-- BUY NOW FORM -->
+                <form
+                    method="POST"
+                    action="{% url 'checkout:buy_now' product.id %}"
+                    class="buy-now-form"
+                    id="buyNowForm"
                 >
-                    Buy Now
-                </button>
+
+                    {% csrf_token %}
+
+                    <input
+                        type="hidden"
+                        name="quantity"
+                        id="buyNowQuantity"
+                        value="{% if product.stock > 0 %}1{% else %}0{% endif %}"
+                    >
+
+                    <button
+                        type="submit"
+                        class="buy-now-button"
+                        id="buyNowButton"
+                        {% if product.stock == 0 %}disabled{% endif %}
+                    >
+                        {% if product.stock == 0 %}
+                            Out of Stock
+                        {% else %}
+                            Buy Now
+                        {% endif %}
+                    </button>
+
+                </form>
 
                 <!-- WISHLIST FORM -->
                 <form
@@ -222,7 +260,10 @@
     <section class="product-description-section">
 
         <div class="section-heading">
-            <span class="section-subtitle">THE STORY BEHIND THE PIECE</span>
+            <span class="section-subtitle">
+                THE STORY BEHIND THE PIECE
+            </span>
+
             <h2>About This Piece</h2>
         </div>
 
@@ -253,7 +294,10 @@
     <section class="product-reviews-section">
 
         <div class="section-heading">
-            <span class="section-subtitle">CUSTOMER EXPERIENCES</span>
+            <span class="section-subtitle">
+                CUSTOMER EXPERIENCES
+            </span>
+
             <h2>What Our Customers Say</h2>
         </div>
 
@@ -261,6 +305,7 @@
         <div class="review-summary">
 
             <div class="review-average">
+
                 <h3>Customer Reviews</h3>
 
                 <div class="review-stars">
@@ -272,6 +317,7 @@
                 </div>
 
                 <p>Customer ratings will appear here</p>
+
             </div>
 
         </div>
@@ -281,7 +327,10 @@
 
             <div class="no-reviews-message">
                 <i class="fa-regular fa-comment-dots"></i>
-                <p>No reviews yet. Be the first to share your experience!</p>
+
+                <p>
+                    No reviews yet. Be the first to share your experience!
+                </p>
             </div>
 
         </div>
@@ -307,7 +356,9 @@
                     <i class="fa-regular fa-star"></i>
                 </div>
 
-                <label for="reviewTitle">Review Title</label>
+                <label for="reviewTitle">
+                    Review Title
+                </label>
 
                 <input
                     type="text"
@@ -315,7 +366,9 @@
                     placeholder="Give your review a title"
                 >
 
-                <label for="reviewDescription">Your Review</label>
+                <label for="reviewDescription">
+                    Your Review
+                </label>
 
                 <textarea
                     id="reviewDescription"
@@ -323,7 +376,10 @@
                     placeholder="Tell us about your experience..."
                 ></textarea>
 
-                <button type="button" class="submit-review-button">
+                <button
+                    type="button"
+                    class="submit-review-button"
+                >
                     Submit Review
                 </button>
 
@@ -337,9 +393,17 @@
     <section class="similar-products-section">
 
         <div class="similar-products-heading">
-            <span class="section-subtitle">DISCOVER MORE</span>
+
+            <span class="section-subtitle">
+                DISCOVER MORE
+            </span>
+
             <h2>You May Also Like</h2>
-            <p>Discover more beautiful pieces made with care.</p>
+
+            <p>
+                Discover more beautiful pieces made with care.
+            </p>
+
         </div>
 
         <div class="similar-products-grid">
@@ -369,7 +433,9 @@
                     <div class="shop-product-info">
 
                         <h3>
-                            <a href="{% url 'storefront:product_detail' similar.slug %}">
+                            <a
+                                href="{% url 'storefront:product_detail' similar.slug %}"
+                            >
                                 {{ similar.name }}
                             </a>
                         </h3>
@@ -419,4 +485,73 @@
 
 </section>
 
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const quantityInput = document.getElementById("productQuantity");
+    const cartQuantity = document.getElementById("cartQuantity");
+    const buyNowQuantity = document.getElementById("buyNowQuantity");
+    const buyNowForm = document.getElementById("buyNowForm");
+
+    /*
+     * Copy the selected quantity into the hidden
+     * Add to Cart and Buy Now form fields.
+     */
+    function syncQuantity() {
+
+        if (!quantityInput) {
+            return;
+        }
+
+        const quantity = quantityInput.value;
+
+        if (cartQuantity) {
+            cartQuantity.value = quantity;
+        }
+
+        if (buyNowQuantity) {
+            buyNowQuantity.value = quantity;
+        }
+    }
+
+    if (quantityInput) {
+        quantityInput.addEventListener("input", syncQuantity);
+        quantityInput.addEventListener("change", syncQuantity);
+    }
+
+    /*
+     * Make sure Buy Now submits the currently
+     * selected quantity.
+     */
+    if (buyNowForm) {
+
+        buyNowForm.addEventListener("submit", function (event) {
+
+            const quantity = parseInt(quantityInput.value, 10);
+            const stock = parseInt(quantityInput.dataset.stock, 10);
+
+            if (
+                isNaN(quantity) ||
+                quantity < 1 ||
+                quantity > stock
+            ) {
+                event.preventDefault();
+
+                alert("Please select a valid product quantity.");
+
+                return;
+            }
+
+            buyNowQuantity.value = quantity;
+
+        });
+    }
+
+    syncQuantity();
+
+});
+</script>
 {% endblock %}

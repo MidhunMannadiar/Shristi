@@ -5,6 +5,7 @@ from django.utils import timezone
 import uuid
 
 
+
 class Order(models.Model):
 
     class OrderStatus(models.TextChoices):
@@ -24,6 +25,7 @@ class Order(models.Model):
         PENDING = "pending", "Pending"
         PAID = "paid", "Paid"
         FAILED = "failed", "Failed"
+        REFUND_PENDING = "refund_pending", "Refund Pending"
         REFUNDED = "refunded", "Refunded"
 
     order_id = models.CharField(
@@ -42,19 +44,14 @@ class Order(models.Model):
         default=timezone.now
     )
 
-    # Customer and delivery address snapshot
     full_name = models.CharField(max_length=150)
     phone_number = models.CharField(max_length=15)
     address_line = models.TextField()
-    landmark = models.CharField(
-        max_length=150,
-        blank=True
-    )
+    landmark = models.CharField(max_length=150, blank=True)
     city = models.CharField(max_length=100)
     state = models.CharField(max_length=100)
     pincode = models.CharField(max_length=10)
 
-    # Order price details
     original_total = models.DecimalField(
         max_digits=10,
         decimal_places=2
@@ -100,22 +97,20 @@ class Order(models.Model):
         default=OrderStatus.PENDING
     )
 
-    created_at = models.DateTimeField(
-        auto_now_add=True
-    )
-
-    updated_at = models.DateTimeField(
-        auto_now=True
-    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     def save(self, *args, **kwargs):
         if not self.order_id:
-            self.order_id = f"SHR-{uuid.uuid4().hex[:10].upper()}"
+            self.order_id = (
+                f"SHR-{uuid.uuid4().hex[:10].upper()}"
+            )
 
         super().save(*args, **kwargs)
 
     def __str__(self):
         return self.order_id
+
 
 
 
@@ -205,6 +200,12 @@ class OrderRequest(models.Model):
     )
 
     reason = models.TextField()
+
+    return_image = models.ImageField(
+        upload_to="order_returns/%Y/%m/",
+        blank=True,
+        null=True
+    )
 
     status = models.CharField(
         max_length=10,

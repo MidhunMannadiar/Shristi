@@ -5,45 +5,221 @@
 {% block title %}Orders | Shristi Admin{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/order.css' %}">
+<link rel="stylesheet" href="{% static 'admin/css/order.css' %}">
 {% endblock %}
 
 {% block content %}
 
 <section class="customer-page order-list-page">
 
-    <!-- Page Heading -->
+    <!-- PAGE HEADER -->
     <div class="customer-page-header">
         <div>
-            <span class="customer-eyebrow">ORDER MANAGEMENT</span>
+            <span class="customer-eyebrow">
+                ORDER MANAGEMENT
+            </span>
+
             <h1>Orders</h1>
-            <p>View and manage all customer orders.</p>
+
+            <p>
+                View and manage all customer orders.
+            </p>
         </div>
     </div>
 
-    <!-- Order Summary -->
+    <!-- ORDER SUMMARY -->
     <div class="customer-summary">
+
         <div>
-            <span>Total Orders</span>
+            <span>Orders Found</span>
+
             <h2>{{ total_orders }}</h2>
+
+            <small>
+                {{ all_orders_count }} total orders
+            </small>
         </div>
 
-        <div class="customer-summary-icon">▣</div>
+        <div class="customer-summary-icon">
+            <i class="fa-solid fa-box"></i>
+        </div>
+
     </div>
 
-    <!-- Order Content -->
+    <!-- ORDER CONTENT -->
     <div class="customer-content-card">
 
-        <!-- Order Table -->
+        <!-- SEARCH AND FILTERS -->
+        <form method="GET" class="order-filter-form">
+
+            <!-- SEARCH -->
+            <div class="order-search-box">
+
+                <i class="fa-solid fa-magnifying-glass"></i>
+
+                <input
+                    type="text"
+                    name="q"
+                    value="{{ search_query }}"
+                    placeholder="Search order, product or customer..."
+                >
+
+            </div>
+
+            <!-- SORT -->
+            <div class="order-filter-field">
+
+                <label for="orderSort">
+                    Sort By
+                </label>
+
+                <select name="sort" id="orderSort">
+
+                    <option
+                        value="latest"
+                        {% if sort_by == "latest" %}selected{% endif %}
+                    >
+                        Latest Orders
+                    </option>
+
+                    <option
+                        value="oldest"
+                        {% if sort_by == "oldest" %}selected{% endif %}
+                    >
+                        Oldest Orders
+                    </option>
+
+                    <option
+                        value="total_high"
+                        {% if sort_by == "total_high" %}selected{% endif %}
+                    >
+                        Highest Total
+                    </option>
+
+                    <option
+                        value="total_low"
+                        {% if sort_by == "total_low" %}selected{% endif %}
+                    >
+                        Lowest Total
+                    </option>
+
+                    <option
+                        value="customer_az"
+                        {% if sort_by == "customer_az" %}selected{% endif %}
+                    >
+                        Customer A-Z
+                    </option>
+
+                    <option
+                        value="customer_za"
+                        {% if sort_by == "customer_za" %}selected{% endif %}
+                    >
+                        Customer Z-A
+                    </option>
+
+                </select>
+
+            </div>
+
+            <!-- DELIVERY STATUS -->
+            <div class="order-filter-field">
+
+                <label for="deliveryStatus">
+                    Delivery Status
+                </label>
+
+                <select name="delivery_status" id="deliveryStatus">
+
+                    <option value="">
+                        All Delivery Statuses
+                    </option>
+
+                    {% for value, label in delivery_status_choices %}
+
+                    <option
+                        value="{{ value }}"
+                        {% if delivery_status == value %}selected{% endif %}
+                    >
+                        {{ label }}
+                    </option>
+
+                    {% endfor %}
+
+                </select>
+
+            </div>
+
+            <!-- PAYMENT STATUS -->
+            <div class="order-filter-field">
+
+                <label for="paymentStatus">
+                    Payment Status
+                </label>
+
+                <select name="payment_status" id="paymentStatus">
+
+                    <option value="">
+                        All Payment Statuses
+                    </option>
+
+                    {% for value, label in payment_status_choices %}
+
+                    <option
+                        value="{{ value }}"
+                        {% if payment_status == value %}selected{% endif %}
+                    >
+                        {{ label }}
+                    </option>
+
+                    {% endfor %}
+
+                </select>
+
+            </div>
+
+            <!-- FILTER BUTTONS -->
+            <div class="order-filter-actions">
+
+                <button
+                    type="submit"
+                    class="customer-action-btn"
+                >
+                    Apply Filters
+                </button>
+
+                <a
+                    href="{% url 'orders:admin_order_list' %}"
+                    class="order-clear-filter-btn"
+                >
+                    Clear
+                </a>
+
+            </div>
+
+        </form>
+
+        <!-- ORDER TABLE -->
         <div class="customer-table-wrapper">
 
-            <table class="customer-table">
+            <table class="customer-table order-admin-table">
+
+                <!-- FIXED COLUMN WIDTHS -->
+                <colgroup>
+                    <col class="col-product">
+                    <col class="col-customer">
+                    <col class="col-delivery">
+                    <col class="col-payment">
+                    <col class="col-total">
+                    <col class="col-action">
+                </colgroup>
 
                 <thead>
                     <tr>
-                        <th>ORDER ID</th>
-                        <th>DATE</th>
-                        <th>USER DETAILS</th>
+                        <th>PRODUCT / ORDER</th>
+                        <th>CUSTOMER</th>
+                        <th>DELIVERY STATUS</th>
+                        <th>PAYMENT STATUS</th>
+                        <th>ORDER TOTAL</th>
                         <th>ACTION</th>
                     </tr>
                 </thead>
@@ -53,30 +229,96 @@
                     {% for order in orders %}
 
                     <tr>
-                        <!-- Order ID -->
+
+                        <!-- PRODUCT AND ORDER ID -->
                         <td>
-    <strong>{{ order.order_id }}</strong>
 
-    {% if order.pending_request_count > 0 %}
-        <div class="order-request-list-badge">
-            <i class="fa-solid fa-circle-exclamation"></i>
+                            <div class="admin-order-product">
 
-            {% if order.pending_request_count == 1 %}
-                1 Request Pending
-            {% else %}
-                {{ order.pending_request_count }} Requests Pending
-            {% endif %}
-        </div>
-    {% endif %}
-</td>
+                                {% if order.first_item_image_url %}
 
-                        <!-- Order Date -->
-                        <td>
-                            {{ order.order_date|date:"d M Y" }}
+                                <img
+                                    src="{{ order.first_item_image_url }}"
+                                    alt="{{ order.first_item.product_name }}"
+                                    class="admin-order-product-image"
+                                    loading="lazy"
+                                >
+
+                                {% else %}
+
+                                <div class="admin-order-image-placeholder">
+                                    <i class="fa-regular fa-image"></i>
+                                </div>
+
+                                {% endif %}
+
+                                <div class="admin-order-product-info">
+
+                                    {% if order.first_item %}
+
+                                    <strong>
+                                        {{ order.first_item.product_name }}
+                                    </strong>
+
+                                    {% else %}
+
+                                    <strong>
+                                        No product information
+                                    </strong>
+
+                                    {% endif %}
+
+                                    {% if order.additional_item_count > 0 %}
+
+                                    <span class="admin-order-extra-items">
+                                        +{{ order.additional_item_count }}
+                                        more item{{ order.additional_item_count|pluralize }}
+                                    </span>
+
+                                    {% endif %}
+
+                                    <span class="admin-order-id">
+                                        Order ID:
+                                        <strong>
+                                            {{ order.order_id }}
+                                        </strong>
+                                    </span>
+
+                                    <span class="admin-order-date">
+                                        {{ order.order_date|date:"d M Y, h:i A" }}
+                                    </span>
+
+                                    <!-- PENDING CUSTOMER REQUEST -->
+                                    {% if order.pending_request_count > 0 %}
+
+                                    <div class="order-request-list-badge">
+
+                                        <i class="fa-solid fa-circle-exclamation"></i>
+
+                                        {% if order.pending_request_count == 1 %}
+
+                                            1 Request Pending
+
+                                        {% else %}
+
+                                            {{ order.pending_request_count }}
+                                            Requests Pending
+
+                                        {% endif %}
+
+                                    </div>
+
+                                    {% endif %}
+
+                                </div>
+
+                            </div>
+
                         </td>
 
-                        <!-- Customer Details -->
+                        <!-- CUSTOMER -->
                         <td>
+
                             <div class="customer-info">
 
                                 <div class="customer-avatar-placeholder">
@@ -84,39 +326,88 @@
                                 </div>
 
                                 <div class="customer-name">
+
                                     <strong>
                                         {{ order.full_name|default:"Customer" }}
                                     </strong>
 
-                                    <span>{{ order.user.email }}</span>
+                                    <span>
+                                        {{ order.user.email }}
+                                    </span>
 
-                                    <span>{{ order.phone_number }}</span>
+                                    <span>
+                                        {{ order.phone_number }}
+                                    </span>
+
                                 </div>
 
                             </div>
+
                         </td>
 
-                        <!-- View Details -->
+                        <!-- DELIVERY STATUS -->
                         <td>
+
+                            <span class="admin-order-status-badge status-{{ order.status }}">
+                                {{ order.get_status_display }}
+                            </span>
+
+                        </td>
+
+                        <!-- PAYMENT STATUS -->
+                        <td>
+
+                            <span class="admin-order-status-badge payment-{{ order.payment_status }}">
+                                {{ order.get_payment_status_display }}
+                            </span>
+
+                        </td>
+
+                        <!-- ORDER TOTAL -->
+                        <td>
+
+                            <strong class="admin-order-total">
+                                ₹{{ order.grand_total|floatformat:2 }}
+                            </strong>
+
+                        </td>
+
+                        <!-- VIEW DETAILS -->
+                        <td>
+
                             <a
                                 href="{% url 'orders:admin_order_detail' order.order_id %}"
                                 class="customer-action-btn"
                             >
-                                View Details →
+                                View Details
                             </a>
+
                         </td>
+
                     </tr>
 
                     {% empty %}
 
                     <tr>
-                        <td colspan="4">
+
+                        <td colspan="6">
+
                             <div class="customer-empty-state">
-                                <div>▣</div>
-                                <h3>No Orders Yet</h3>
-                                <p>Customer orders will appear here.</p>
+
+                                <div>
+                                    <i class="fa-solid fa-box-open"></i>
+                                </div>
+
+                                <h3>No Orders Found</h3>
+
+                                <p>
+                                    Try changing your search or filters.
+                                </p>
+
                             </div>
+
                         </td>
+
                     </tr>
 
                     {% endfor %}
@@ -126,6 +417,63 @@
             </table>
 
         </div>
+
+        <!-- PAGINATION -->
+        {% if page_obj.paginator.num_pages > 1 %}
+
+        <div class="order-pagination">
+
+            <span class="order-pagination-info">
+                Page {{ page_obj.number }}
+                of {{ page_obj.paginator.num_pages }}
+            </span>
+
+            <div class="order-pagination-buttons">
+
+                <!-- PREVIOUS -->
+                {% if page_obj.has_previous %}
+
+                <a
+                    href="?{{ previous_page_url }}"
+                    class="order-page-link"
+                >
+                    Previous
+                </a>
+
+                {% endif %}
+
+                <!-- PAGE NUMBERS -->
+                {% for page_link in pagination_links %}
+
+                <a
+                    href="?{{ page_link.url }}"
+                    class="order-page-link {% if page_link.number == page_obj.number %}active{% endif %}"
+                    {% if page_link.number == page_obj.number %}
+                    aria-current="page"
+                    {% endif %}
+                >
+                    {{ page_link.number }}
+                </a>
+
+                {% endfor %}
+
+                <!-- NEXT -->
+                {% if page_obj.has_next %}
+
+                <a
+                    href="?{{ next_page_url }}"
+                    class="order-page-link"
+                >
+                    Next
+                </a>
+
+                {% endif %}
+
+            </div>
+
+        </div>
+
+        {% endif %}
 
     </div>
 

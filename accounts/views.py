@@ -30,6 +30,7 @@ from django.contrib.auth import update_session_auth_hash
 from products.models import Category, Product
 from django.db.models.deletion import ProtectedError
 from datetime import timedelta
+from orders.models import Order
 
 User = get_user_model()
 
@@ -100,11 +101,19 @@ def admin_required(view_func):
 
     return wrapper
 
+
 @admin_required
 def admin_dashboard(request):
+
     total_products = Product.objects.count()
+
     total_categories = Category.objects.count()
-    total_customers = User.objects.filter(is_admin=False).count()
+
+    total_customers = User.objects.filter(
+        is_admin=False
+    ).count()
+
+    total_orders = Order.objects.count()
 
     return render(
         request,
@@ -114,8 +123,10 @@ def admin_dashboard(request):
             "total_products": total_products,
             "total_categories": total_categories,
             "total_customers": total_customers,
+            "total_orders": total_orders,
         }
     )
+
 
 @admin_required
 @require_POST

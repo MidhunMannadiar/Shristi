@@ -93,9 +93,7 @@
     padding-bottom: 3px;
 }
 
-/* =========================================
-   DELIVERY TRACKING
-========================================= */
+/* DELIVERY TRACKING */
 
 .customer-order-tracking {
     background: #FFFFFF;
@@ -106,7 +104,7 @@
     box-shadow: 0 8px 30px rgba(64, 43, 29, 0.035);
 }
 
-/* DISABLE TRACKING WHILE CANCELLATION IS PENDING */
+/* Disable tracking while cancellation or return is pending */
 
 .delivery-tracking-cancelled {
     opacity: 0.45;
@@ -263,7 +261,7 @@
     font-weight: 700;
 }
 
-/* DELIVERED - ALL GREEN */
+/* DELIVERED */
 
 .track-delivered .customer-order-track-step .customer-order-track-icon {
     background: var(--order-green-light);
@@ -276,9 +274,7 @@
     font-weight: 600;
 }
 
-/* =========================================
-   CANCELLED / RETURNED MESSAGE
-========================================= */
+/* CANCELLED / RETURNED MESSAGE */
 
 .customer-order-terminal-message {
     display: flex;
@@ -320,23 +316,32 @@
     line-height: 1.7;
 }
 
-/* =========================================
-   CANCELLATION PENDING TRACKING MESSAGE
-========================================= */
+/* CANCELLATION PENDING MESSAGE */
 
-.customer-order-cancellation-tracking-message {
+.customer-order-cancellation-tracking-message,
+.customer-order-return-tracking-message {
     display: flex;
     align-items: flex-start;
     gap: 14px;
     padding: 20px;
     margin-bottom: 28px;
+    border-radius: 6px;
+}
+
+.customer-order-cancellation-tracking-message {
     background: #FAF3ED;
     border: 1px solid #EAD5C6;
-    border-radius: 6px;
     color: #844631;
 }
 
-.customer-order-cancellation-tracking-icon {
+.customer-order-return-tracking-message {
+    background: #F1EDE5;
+    border: 1px solid #E3D8C8;
+    color: #755B46;
+}
+
+.customer-order-cancellation-tracking-icon,
+.customer-order-return-tracking-icon {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -344,40 +349,101 @@
     height: 42px;
     flex-shrink: 0;
     border-radius: 50%;
-    background: #F0DFD3;
-    color: #A45D43;
     font-size: 17px;
 }
 
-.customer-order-cancellation-tracking-content {
+.customer-order-cancellation-tracking-icon {
+    background: #F0DFD3;
+    color: #A45D43;
+}
+
+.customer-order-return-tracking-icon {
+    background: #E3D8C8;
+    color: #755B46;
+}
+
+.customer-order-cancellation-tracking-content,
+.customer-order-return-tracking-content {
     min-width: 0;
 }
 
-.customer-order-cancellation-tracking-content strong {
+.customer-order-cancellation-tracking-content strong,
+.customer-order-return-tracking-content strong {
     display: block;
     margin-bottom: 8px;
-    color: #844631;
     font-size: 13px;
     font-weight: 600;
 }
 
-.customer-order-cancellation-tracking-content p {
+.customer-order-cancellation-tracking-content strong {
+    color: #844631;
+}
+
+.customer-order-return-tracking-content strong {
+    color: #49382C;
+}
+
+.customer-order-cancellation-tracking-content p,
+.customer-order-return-tracking-content p {
     margin: 0 0 10px;
-    color: #755B46;
     font-size: 12px;
     line-height: 1.8;
 }
 
-.customer-order-cancellation-tracking-content span {
+.customer-order-cancellation-tracking-content p {
+    color: #755B46;
+}
+
+.customer-order-return-tracking-content p {
+    color: #755B46;
+}
+
+.customer-order-cancellation-tracking-content span,
+.customer-order-return-tracking-content span {
     display: block;
     color: #9A806B;
     font-size: 10px;
     line-height: 1.6;
 }
 
-/* =========================================
-   ORDER CANCELLED SUCCESSFULLY
-========================================= */
+/* RETURN / REFUND MESSAGE */
+
+.customer-order-refund-message {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 20px;
+    margin-bottom: 28px;
+    background: #F1EDE5;
+    border: 1px solid #E3D8C8;
+    border-radius: 6px;
+    color: #755B46;
+}
+
+.customer-order-refund-message.completed {
+    background: #E7F2E8;
+    border-color: #C9E1CD;
+    color: #347344;
+}
+
+.customer-order-refund-message i {
+    margin-top: 3px;
+    font-size: 19px;
+}
+
+.customer-order-refund-message strong {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 13px;
+}
+
+.customer-order-refund-message p {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.8;
+}
+
+/* ORDER CANCELLED SUCCESSFULLY */
 
 .customer-order-tracking.tracking-order-cancelled {
     padding: 0;
@@ -459,10 +525,7 @@
     font-size: 11px;
 }
 
-/* =========================================
-   ORDER ACTION BUTTONS
-   Placed below Delivery Address
-========================================= */
+/* ORDER ACTION BUTTONS */
 
 .customer-order-actions {
     margin: 0 0 24px;
@@ -509,8 +572,6 @@
     border-color: var(--order-accent-dark);
 }
 
-/* DISABLED CANCELLATION BUTTON */
-
 .customer-order-cancel-disabled,
 .customer-order-cancel-disabled:hover {
     background: #F1EDE5;
@@ -521,9 +582,7 @@
     pointer-events: none;
 }
 
-/* =========================================
-   MAIN LAYOUT
-========================================= */
+/* MAIN LAYOUT */
 
 .customer-order-layout {
     display: grid;
@@ -575,9 +634,7 @@
     white-space: nowrap;
 }
 
-/* =========================================
-   PAYMENT INFORMATION
-========================================= */
+/* PAYMENT INFORMATION */
 
 .customer-order-payment-info {
     display: flex;
@@ -643,9 +700,7 @@
     background: #C05B50;
 }
 
-/* =========================================
-   DELIVERY ADDRESS
-========================================= */
+/* DELIVERY ADDRESS */
 
 .customer-order-address {
     color: var(--order-muted);
@@ -670,9 +725,7 @@
     font-weight: 500;
 }
 
-/* =========================================
-   PRODUCT LIST
-========================================= */
+/* PRODUCT LIST */
 
 .customer-order-product {
     display: flex;
@@ -745,9 +798,7 @@
     padding-top: 5px;
 }
 
-/* =========================================
-   PRICE SUMMARY
-========================================= */
+/* PRICE SUMMARY */
 
 .customer-order-summary {
     background: #FFFFFF;
@@ -818,9 +869,52 @@
     font-weight: 600;
 }
 
-/* =========================================
-   BACK TO ORDERS
-========================================= */
+/* INVOICE ACTIONS */
+
+.customer-order-invoice-actions {
+    display: grid;
+    gap: 10px;
+    max-width: 260px;
+    margin: 0 0 14px;
+}
+
+.customer-order-invoice-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    width: 100%;
+    padding: 12px 16px;
+    border: 1px solid #E3D8C8;
+    border-radius: 5px;
+    background: #FFFFFF;
+    color: #755B46;
+    font-family: 'Jost', sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+    text-decoration: none;
+    transition: all .25s ease;
+}
+
+.customer-order-invoice-btn:hover {
+    background: #F1EDE5;
+    border-color: #A89580;
+    color: #49382C;
+}
+
+.customer-order-invoice-btn.primary {
+    background: #755B46;
+    border-color: #755B46;
+    color: #FFFFFF;
+}
+
+.customer-order-invoice-btn.primary:hover {
+    background: #49382C;
+    border-color: #49382C;
+    color: #FFFFFF;
+}
+
+/* BACK TO ORDERS */
 
 .customer-order-back-wrap {
     margin-top: 28px;
@@ -849,9 +943,7 @@
     transform: translateX(-4px);
 }
 
-/* =========================================
-   RESPONSIVE
-========================================= */
+/* RESPONSIVE */
 
 @media (max-width: 900px) {
     .customer-order-layout {
@@ -938,59 +1030,7 @@
         padding: 5px 2px 12px;
     }
 
-    .customer-order-actions {
-        max-width: 100%;
-    }
-}
-
-/* =========================================
-   INVOICE ACTIONS
-========================================= */
-
-.customer-order-invoice-actions {
-    display: grid;
-    gap: 10px;
-    max-width: 260px;
-    margin: 0 0 14px;
-}
-
-.customer-order-invoice-btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 9px;
-    width: 100%;
-    padding: 12px 16px;
-    border: 1px solid #E3D8C8;
-    border-radius: 5px;
-    background: #FFFFFF;
-    color: #755B46;
-    font-family: 'Jost', sans-serif;
-    font-size: 12px;
-    font-weight: 500;
-    text-decoration: none;
-    transition: all .25s ease;
-}
-
-.customer-order-invoice-btn:hover {
-    background: #F1EDE5;
-    border-color: #A89580;
-    color: #49382C;
-}
-
-.customer-order-invoice-btn.primary {
-    background: #755B46;
-    border-color: #755B46;
-    color: #FFFFFF;
-}
-
-.customer-order-invoice-btn.primary:hover {
-    background: #49382C;
-    border-color: #49382C;
-    color: #FFFFFF;
-}
-
-@media (max-width: 700px) {
+    .customer-order-actions,
     .customer-order-invoice-actions {
         max-width: 100%;
     }
@@ -1049,6 +1089,7 @@
 <main class="customer-order-detail">
 
     <!-- PAGE HEADER -->
+
     <header class="customer-order-header">
 
         <div>
@@ -1072,9 +1113,7 @@
 
     </header>
 
-    <!-- =========================================
-         DELIVERY TRACKING
-    ========================================= -->
+    <!-- DELIVERY TRACKING -->
 
     <section class="customer-order-tracking
         {% if order.status == 'cancelled' %}tracking-order-cancelled{% endif %}">
@@ -1129,6 +1168,12 @@
 
                     {% if pending_cancel_request %}
                         Cancellation Pending
+                    {% elif pending_return_request %}
+                        Return Request Pending
+                    {% elif approved_return_request and order.payment_status != "refunded" %}
+                        Return Approved · Refund Pending
+                    {% elif approved_return_request and order.payment_status == "refunded" %}
+                        Return Completed
                     {% else %}
                         {{ order.get_status_display }}
                     {% endif %}
@@ -1139,21 +1184,65 @@
 
             {% if order.status == "returned" %}
 
-                <!-- ORDER RETURNED -->
+                <!-- RETURN / REFUND STATUS -->
 
-                <div class="customer-order-terminal-message returned">
+                {% if approved_return_request %}
 
-                    <i class="fa-solid fa-box-open"></i>
+                    {% if order.payment_status == "refunded" %}
 
-                    <div>
-                        <strong>Order Returned</strong>
+                        <div class="customer-order-refund-message completed">
 
-                        <p>
-                            This order has been marked as returned.
-                        </p>
+                            <i class="fa-solid fa-circle-check"></i>
+
+                            <div>
+                                <strong>Return Completed</strong>
+
+                                <p>
+                                    Your return has been completed and
+                                    your refund has been marked as
+                                    successfully processed.
+                                </p>
+                            </div>
+
+                        </div>
+
+                    {% else %}
+
+                        <div class="customer-order-refund-message">
+
+                            <i class="fa-solid fa-clock"></i>
+
+                            <div>
+                                <strong>Return Request Approved</strong>
+
+                                <p>
+                                    Your return request has been approved.
+                                    Your refund will be processed within
+                                    5–7 business days.
+                                </p>
+                            </div>
+
+                        </div>
+
+                    {% endif %}
+
+                {% else %}
+
+                    <div class="customer-order-terminal-message returned">
+
+                        <i class="fa-solid fa-box-open"></i>
+
+                        <div>
+                            <strong>Order Returned</strong>
+
+                            <p>
+                                This order has been marked as returned.
+                            </p>
+                        </div>
+
                     </div>
 
-                </div>
+                {% endif %}
 
             {% else %}
 
@@ -1187,9 +1276,41 @@
 
                 {% endif %}
 
+                <!-- RETURN REQUEST PENDING MESSAGE -->
+
+                {% if pending_return_request %}
+
+                    <div class="customer-order-return-tracking-message">
+
+                        <div class="customer-order-return-tracking-icon">
+                            <i class="fa-solid fa-clock"></i>
+                        </div>
+
+                        <div class="customer-order-return-tracking-content">
+
+                            <strong>Return Request Is in Progress</strong>
+
+                            <p>
+                                Your return request has been submitted.
+                                Please wait while we review your request.
+                                Delivery tracking is temporarily disabled
+                                during the return review.
+                            </p>
+
+                            <span>
+                                Requested on
+                                {{ pending_return_request.created_at|date:"d M Y, h:i A" }}
+                            </span>
+
+                        </div>
+
+                    </div>
+
+                {% endif %}
+
                 <!-- ORIGINAL DELIVERY TRACKING -->
 
-                <div class="{% if pending_cancel_request %}delivery-tracking-cancelled{% endif %}">
+                <div class="{% if pending_cancel_request or pending_return_request %}delivery-tracking-cancelled{% endif %}">
 
                     <div class="customer-order-tracking-scroll">
 
@@ -1311,13 +1432,12 @@
 
     </section>
 
-    <!-- =========================================
-         MAIN ORDER CONTENT
-    ========================================= -->
+    <!-- MAIN ORDER CONTENT -->
 
     <div class="customer-order-layout">
 
         <!-- LEFT COLUMN -->
+
         <div class="customer-order-main">
 
             <!-- PRODUCTS -->
@@ -1336,12 +1456,13 @@
 
                     <div class="customer-order-product">
 
-                        {% if item.product_image %}
+                        {% if item.product_image_url %}
 
                             <img
                                 class="customer-order-product-image"
-                                src="{{ MEDIA_URL }}{{ item.product_image }}"
+                                src="{{ item.product_image_url }}"
                                 alt="{{ item.product_name }}"
+                                loading="lazy"
                             >
 
                         {% else %}
@@ -1490,7 +1611,6 @@
 
             </section>
 
-
             <!-- INVOICE ACTIONS -->
 
             <div class="customer-order-invoice-actions">
@@ -1513,9 +1633,7 @@
 
             </div>
 
-
-            <!-- CANCEL ORDER / RETURN REQUEST
-                 Placed directly below Delivery Address -->
+            <!-- CANCEL ORDER / RETURN REQUEST -->
 
             {% if order.status != "cancelled" and order.status != "returned" %}
 
@@ -1530,6 +1648,17 @@
                         >
                             <i class="fa-solid fa-clock"></i>
                             Cancellation Pending
+                        </button>
+
+                    {% elif pending_return_request %}
+
+                        <button
+                            type="button"
+                            class="customer-order-return-btn customer-order-cancel-disabled"
+                            disabled
+                        >
+                            <i class="fa-solid fa-clock"></i>
+                            Return Request Pending
                         </button>
 
                     {% elif order.status == "delivered" %}
