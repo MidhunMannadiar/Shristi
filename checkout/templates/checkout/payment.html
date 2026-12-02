@@ -251,6 +251,82 @@
         margin-top: 8px;
     }
 
+    /* COUPON */
+
+    .coupon-form {
+        margin-top: 20px;
+    }
+
+    .coupon-input-group {
+        display: flex;
+        gap: 12px;
+    }
+
+    .coupon-input-group input {
+        flex: 1;
+        min-width: 0;
+        border: 1px solid #D8CEC2;
+        padding: 13px 15px;
+        background: #FFFFFF;
+        color: #49382C;
+        font-family: 'Jost', sans-serif;
+        font-size: 13px;
+        outline: none;
+        text-transform: uppercase;
+    }
+
+    .coupon-input-group input:focus {
+        border-color: #49382C;
+    }
+
+    .coupon-input-group input::placeholder {
+        color: #A99E93;
+        text-transform: none;
+    }
+
+    .coupon-input-group button {
+        white-space: nowrap;
+    }
+
+    .coupon-applied-message {
+        color: #49382C;
+        font-size: 13px;
+        margin: 0 0 18px;
+    }
+
+    .coupon-applied-details {
+        background: #FBF9F6;
+        border: 1px solid #E5DED5;
+        padding: 15px;
+        margin-bottom: 20px;
+    }
+
+    .coupon-applied-details .summary-row {
+        padding: 6px 0;
+    }
+
+    .coupon-applied-details .summary-row:last-child {
+        color: #49382C;
+        font-weight: 600;
+    }
+
+    .coupon-remove-button {
+        border: 1px solid #D8CEC2;
+        background: #FFFFFF;
+        color: #49382C;
+        padding: 12px 20px;
+        font-family: 'Jost', sans-serif;
+        font-size: 13px;
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+
+    .coupon-remove-button:hover {
+        background: #49382C;
+        color: #FFFFFF;
+        border-color: #49382C;
+    }
+
     .payment-actions {
         display: flex;
         justify-content: space-between;
@@ -323,6 +399,14 @@
 
         .payment-status {
             font-size: 9px;
+        }
+
+        .coupon-input-group {
+            flex-direction: column;
+        }
+
+        .coupon-input-group button {
+            width: 100%;
         }
 
         .payment-actions {
@@ -416,7 +500,7 @@
 
     </section>
 
-    <!-- ORDER SUMMARY: MOVED DIRECTLY AFTER ADDRESS -->
+    <!-- ORDER SUMMARY -->
     <section class="payment-summary">
 
         <h2>Order Summary</h2>
@@ -447,6 +531,13 @@
             </span>
         </div>
 
+        {% if coupon_applied %}
+            <div class="summary-row">
+                <span>Coupon Discount ({{ coupon_code }})</span>
+                <span>- ₹{{ coupon_discount|floatformat:2 }}</span>
+            </div>
+        {% endif %}
+
         <div class="summary-row total">
             <span>Grand Total</span>
             <span>₹{{ grand_total|floatformat:2 }}</span>
@@ -466,7 +557,10 @@
     </section>
 
     <!-- PAYMENT FORM -->
-    <form method="POST" action="{% url 'checkout:payment' %}">
+    <form method="POST"
+          action="{% url 'checkout:payment' %}"
+          id="payment-selection-form">
+
         {% csrf_token %}
 
         <section class="payment-methods">
@@ -552,24 +646,102 @@
 
         </section>
 
-        <!-- ACTIONS -->
-        <div class="payment-actions">
-
-            <a href="{% url 'checkout:address' %}"
-               class="payment-back-link">
-                <i class="fa-solid fa-arrow-left"></i>
-                Back to Address
-            </a>
-
-            <button type="submit"
-                    class="payment-continue-button">
-                Continue
-                <i class="fa-solid fa-arrow-right"></i>
-            </button>
-
-        </div>
-
     </form>
+
+    <!-- COUPON SECTION -->
+    <section class="payment-summary coupon-section">
+
+        <h2>Apply Coupon</h2>
+
+        {% if coupon_applied %}
+
+            <p class="coupon-applied-message">
+                <i class="fa-solid fa-check-circle"></i>
+                Coupon applied successfully!
+            </p>
+
+            <div class="coupon-applied-details">
+
+                <div class="summary-row">
+                    <span>Applied Coupon</span>
+                    <strong>{{ coupon_code }}</strong>
+                </div>
+
+                <div class="summary-row">
+                    <span>You Saved</span>
+                    <strong>
+                        ₹{{ coupon_discount|floatformat:2 }}
+                    </strong>
+                </div>
+
+            </div>
+
+            <form method="POST"
+                  action="{% url 'checkout:remove_coupon' %}">
+
+                {% csrf_token %}
+
+                <button type="submit"
+                        class="coupon-remove-button">
+                    Remove Coupon
+                </button>
+
+            </form>
+
+        {% else %}
+
+            <p class="payment-method-description">
+                Enter a coupon code to save on your order.
+            </p>
+
+            <form method="POST"
+                  action="{% url 'checkout:apply_coupon' %}"
+                  class="coupon-form">
+
+                {% csrf_token %}
+
+                <div class="coupon-input-group">
+
+                    <input type="text"
+                           name="coupon_code"
+                           placeholder="Enter coupon code"
+                           maxlength="50"
+                           required
+                           autocomplete="off"
+                           aria-label="Coupon code">
+
+                    <button type="submit"
+                            class="payment-continue-button">
+                        Apply Coupon
+                    </button>
+
+                </div>
+
+            </form>
+
+        {% endif %}
+
+    </section>
+
+    <!-- ACTIONS -->
+    <div class="payment-actions">
+
+        <a href="{% url 'checkout:address' %}"
+           class="payment-back-link">
+            <i class="fa-solid fa-arrow-left"></i>
+            Back to Address
+        </a>
+
+        <button type="submit"
+                form="payment-selection-form"
+                class="payment-continue-button">
+
+            Continue
+            <i class="fa-solid fa-arrow-right"></i>
+
+        </button>
+
+    </div>
 
 </main>
 

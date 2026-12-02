@@ -1,0 +1,100 @@
+
+{% extends "shristi_admin/base.html" %}
+{% load static %}
+
+{% block title %}
+{{ title }} | Shristi Admin
+{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet"
+      href="{% static 'coupons/css/coupon_admin.css' %}">
+{% endblock %}
+
+{% block content %}
+
+<div class="coupon-page">
+
+    <div class="coupon-page-header">
+        <div>
+            <h1>{{ title }}</h1>
+            <p>
+                Configure coupon details, discount and validity.
+            </p>
+        </div>
+
+        <a href="{% url 'coupons:coupon_list' %}"
+           class="coupon-btn coupon-btn-secondary">
+            <i class="fa-solid fa-arrow-left"></i>
+            Back to Coupons
+        </a>
+    </div>
+
+    <div class="coupon-form-card">
+
+        <form method="POST" class="coupon-form">
+            {% csrf_token %}
+
+            {{ form.non_field_errors }}
+
+            {% for field in form %}
+
+                <div class="form-field
+                    {% if field.field.widget.input_type == 'checkbox' %}
+                        checkbox-field full-width
+                    {% endif %}">
+
+                    {% if field.field.widget.input_type == 'checkbox' %}
+
+                        {{ field }}
+
+                        <label for="{{ field.id_for_label }}">
+                            {{ field.label }}
+                        </label>
+
+                    {% else %}
+
+                        <label for="{{ field.id_for_label }}">
+                            {{ field.label }}
+                        </label>
+
+                        {{ field }}
+
+                    {% endif %}
+
+                    {% if field.help_text %}
+                        <span class="helptext">
+                            {{ field.help_text }}
+                        </span>
+                    {% endif %}
+
+                    {% if field.errors %}
+                        {{ field.errors }}
+                    {% endif %}
+
+                </div>
+
+            {% endfor %}
+
+            <div class="coupon-form-actions">
+
+                <button type="submit"
+                        class="coupon-btn coupon-btn-primary">
+                    <i class="fa-solid fa-floppy-disk"></i>
+                    {{ button_text }}
+                </button>
+
+                <a href="{% url 'coupons:coupon_list' %}"
+                   class="coupon-btn coupon-btn-secondary">
+                    Cancel
+                </a>
+
+            </div>
+
+        </form>
+
+    </div>
+
+</div>
+
+{% endblock %}

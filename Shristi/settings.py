@@ -50,7 +50,8 @@ INSTALLED_APPS = [
     'cart',
     'wishlist',
     'checkout',
-    'orders'
+    'orders',
+    'coupons',
 ]
 
 

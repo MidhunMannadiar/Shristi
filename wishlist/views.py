@@ -3,6 +3,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.views.decorators.http import require_POST
+from django.http import JsonResponse
 
 from products.models import Product
 from .services import (
@@ -10,6 +11,15 @@ from .services import (
     add_to_wishlist,
     remove_from_wishlist,
 )
+
+
+def is_ajax_request(request):
+    """Check whether the request expects a JSON response."""
+
+    return (
+        request.headers.get("X-Requested-With") == "XMLHttpRequest"
+        or "application/json" in request.headers.get("Accept", "")
+    )
 
 
 @login_required
@@ -41,6 +51,13 @@ def add_wishlist(request, product_id):
 
     add_to_wishlist(request, product)
 
+    if is_ajax_request(request):
+        return JsonResponse({
+            "success": True,
+            "message": "Product added to your wishlist.",
+            "product_id": product.id,
+        })
+
     messages.success(
         request,
         "Product added to your wishlist."
@@ -65,6 +82,13 @@ def remove_wishlist(request, product_id):
     )
 
     remove_from_wishlist(request, product)
+
+    if is_ajax_request(request):
+        return JsonResponse({
+            "success": True,
+            "message": "Product removed from your wishlist.",
+            "product_id": product.id,
+        })
 
     messages.success(
         request,

@@ -230,25 +230,42 @@
 
                 </form>
 
-                <!-- WISHLIST FORM -->
-                <form
-                    method="POST"
-                    action="{% url 'wishlist:add_wishlist' product.id %}"
-                    class="product-wishlist-form"
-                >
+                
 
-                    {% csrf_token %}
+<!-- AJAX WISHLIST TOGGLE -->
+<form
+    method="POST"
+    action="{% if is_in_wishlist %}{% url 'wishlist:remove_wishlist' product.id %}{% else %}{% url 'wishlist:add_wishlist' product.id %}{% endif %}"
+    class="product-wishlist-form"
+    data-wishlist-form
+    data-add-url="{% url 'wishlist:add_wishlist' product.id %}"
+    data-remove-url="{% url 'wishlist:remove_wishlist' product.id %}"
+    data-wishlisted="{% if is_in_wishlist %}true{% else %}false{% endif %}"
+>
 
-                    <button
-                        type="submit"
-                        class="product-wishlist-button"
-                        aria-label="Add to wishlist"
-                    >
-                        <i class="fa-regular fa-heart"></i>
-                        Add to Wishlist
-                    </button>
+    {% csrf_token %}
 
-                </form>
+    <button
+        type="submit"
+        class="product-wishlist-button {% if is_in_wishlist %}wishlist-added{% endif %}"
+        id="productWishlistButton"
+        aria-label="{% if is_in_wishlist %}Remove from wishlist{% else %}Add to wishlist{% endif %}"
+        title="{% if is_in_wishlist %}Remove from wishlist{% else %}Add to wishlist{% endif %}"
+    >
+
+        <i class="{% if is_in_wishlist %}fa-solid{% else %}fa-regular{% endif %} fa-heart"></i>
+
+        {% if is_in_wishlist %}
+            Remove from Wishlist
+        {% else %}
+            Add to Wishlist
+        {% endif %}
+
+    </button>
+
+</form>
+
+
 
             </div>
 
@@ -553,5 +570,88 @@ document.addEventListener("DOMContentLoaded", function () {
     syncQuantity();
 
 });
+document.addEventListener("DOMContentLoaded", function () {
+
+    const wishlistForm = document.querySelector(
+        '[data-ajax-wishlist="true"]'
+    );
+
+    if (!wishlistForm) {
+        return;
+    }
+
+    wishlistForm.addEventListener("submit", async function (event) {
+
+        event.preventDefault();
+
+        const button = wishlistForm.querySelector(
+            ".product-wishlist-button"
+        );
+
+        const originalText = button.innerHTML;
+
+        button.disabled = true;
+        button.innerHTML = "Adding...";
+
+        try {
+
+            const response = await fetch(
+                wishlistForm.action,
+                {
+                    method: "POST",
+                    body: new FormData(wishlistForm),
+                    headers: {
+                        "X-Requested-With": "XMLHttpRequest",
+                        "Accept": "application/json"
+                    }
+                }
+            );
+
+            /*
+             * If the customer is not logged in,
+             * Django may redirect to the login page.
+             */
+            if (response.redirected) {
+                window.location.href = response.url;
+                return;
+            }
+
+            const data = await response.json();
+
+            if (response.ok && data.success) {
+
+                button.innerHTML =
+                    '<i class="fa-solid fa-heart"></i> Added to Wishlist';
+
+                button.classList.add("wishlist-added");
+
+            } else {
+
+                button.innerHTML = originalText;
+
+                alert(
+                    data.message || "Unable to add product to wishlist."
+                );
+
+            }
+
+        } catch (error) {
+
+            button.innerHTML = originalText;
+
+            alert(
+                "Something went wrong. Please try again."
+            );
+
+        } finally {
+
+            button.disabled = false;
+
+        }
+
+    });
+
+});
+
 </script>
 {% endblock %}

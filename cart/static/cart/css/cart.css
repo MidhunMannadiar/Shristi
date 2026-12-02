@@ -898,3 +898,176 @@
 .checkout-button.checkout-disabled {
     cursor: not-allowed;
 }
+
+
+
+/* =========================================
+   CART PRODUCT SELECTION
+========================================= */
+
+.cart-select-all {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    margin: 15px 0;
+}
+
+.cart-select-all label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    font-size: 14px;
+    color: #49382C;
+}
+
+.cart-select-all input,
+.cart-item-checkbox {
+    width: 17px;
+    height: 17px;
+    accent-color: #755B46;
+    cursor: pointer;
+}
+
+.cart-item-selection {
+    display: flex;
+    align-items: flex-start;
+    padding-top: 5px;
+}
+
+.cart-item-checkbox {
+    flex-shrink: 0;
+}
+
+.cart-item {
+    position: relative;
+}
+
+.checkout-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+
+/* =========================================
+   CART PRODUCT SELECTION - COMPACT LAYOUT
+========================================= */
+
+/* Heading: item count + select all on one line */
+.cart-section-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+}
+
+.cart-heading-actions {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    flex-shrink: 0;
+}
+
+.cart-heading-actions > span {
+    color: #82766B;
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+/* Select All checkbox */
+.cart-select-all {
+    display: flex;
+    align-items: center;
+    margin: 0;
+}
+
+.cart-select-all label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    color: #49382C;
+    font-family: "Jost", sans-serif;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.cart-select-all input,
+.cart-item-checkbox {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: #755B46;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+/* Product row: checkbox | image | details | subtotal */
+.cart-item {
+    grid-template-columns: 18px 145px minmax(0, 1fr) 105px;
+    gap: 15px;
+    align-items: start;
+}
+
+/* Small checkbox left of product image */
+.cart-item-selection {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding-top: 5px;
+}
+
+.cart-item-selection-empty {
+    visibility: hidden;
+}
+
+/* Responsive layout */
+@media (max-width: 600px) {
+
+    .cart-section-heading {
+        gap: 8px;
+    }
+
+    .cart-heading-actions {
+        gap: 10px;
+    }
+
+    .cart-heading-actions > span {
+        font-size: 11px;
+    }
+
+    .cart-select-all label {
+        font-size: 11px;
+        gap: 5px;
+    }
+
+    .cart-item {
+        grid-template-columns: 16px 100px minmax(0, 1fr);
+        gap: 10px;
+    }
+
+    .cart-item-selection {
+        padding-top: 4px;
+    }
+
+    .cart-item-subtotal {
+        grid-column: 3;
+        text-align: left;
+        padding-top: 0;
+    }
+}
+
+@media (max-width: 380px) {
+
+    .cart-heading-actions {
+        gap: 7px;
+    }
+
+    .cart-heading-actions > span {
+        font-size: 10px;
+    }
+
+    .cart-select-all label {
+        font-size: 10px;
+    }
+}

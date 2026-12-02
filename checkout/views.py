@@ -1,4 +1,3 @@
-
 from decimal import Decimal
 import logging
 
@@ -14,6 +13,7 @@ from accounts.forms import AddressForm
 from cart.models import CartItem
 from products.models import Product, InventoryTransaction
 from orders.models import Order, OrderItem
+from coupons.models import Coupon
 
 
 FREE_SHIPPING_THRESHOLD = Decimal("499.00")
@@ -27,49 +27,53 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------
 
 def clear_checkout_selection(request):
-    """Clear selected address and payment method."""
+    """Clear checkout selection, address, payment and coupon."""
 
-    request.session.pop(
-        "checkout_address_id",
-        None
-    )
-
-    request.session.pop(
-        "checkout_payment_method",
-        None
-    )
+    request.session.pop("checkout_selected_products", None)
+    request.session.pop("checkout_address_id", None)
+    request.session.pop("checkout_payment_method", None)
+    request.session.pop("checkout_coupon_id", None)
 
 
 def clear_direct_buy_checkout(request):
     """Clear the separate Buy Now checkout session."""
 
-    request.session.pop(
-        "direct_buy_checkout",
-        None
+    request.session.pop("direct_buy_checkout", None)
+
+
+def get_selected_cart_product_ids(request):
+    """Return unique selected cart product IDs from session."""
+
+    selected_ids = request.session.get(
+        "checkout_selected_products",
+        []
     )
+
+    if not isinstance(selected_ids, list) or not selected_ids:
+        return []
+
+    try:
+        selected_ids = [int(product_id) for product_id in selected_ids]
+    except (TypeError, ValueError):
+        return []
+
+    return list(dict.fromkeys(selected_ids))
 
 
 def get_direct_buy_product(request):
     """Return the product stored in the Buy Now session."""
 
-    direct_buy = request.session.get(
-        "direct_buy_checkout"
-    )
+    direct_buy = request.session.get("direct_buy_checkout")
 
     if not direct_buy:
         return None
 
     try:
-        product_id = int(
-            direct_buy.get("product_id")
-        )
-
+        product_id = int(direct_buy.get("product_id"))
     except (TypeError, ValueError, AttributeError):
         return None
 
-    return Product.objects.filter(
-        id=product_id
-    ).first()
+    return Product.objects.filter(id=product_id).first()
 
 
 def direct_buy_return_url(request):
@@ -80,14 +84,162 @@ def direct_buy_return_url(request):
     if product:
         return reverse(
             "storefront:product_detail",
-            kwargs={
-                "slug": product.slug
-            }
+            kwargs={"slug": product.slug}
         )
 
-    return reverse(
-        "storefront:shop"
+    return reverse("storefront:shop")
+
+
+# ---------------------------------------------------------
+# COUPON HELPERS
+# ---------------------------------------------------------
+
+def add_coupon_to_checkout_data(request, checkout_data):
+    """Add the applied coupon and discount to checkout totals."""
+
+    data = dict(checkout_data)
+
+    data["applied_coupon"] = None
+    data["coupon_code"] = ""
+    data["coupon_discount"] = Decimal("0.00")
+    data["coupon_applied"] = False
+
+    coupon_id = request.session.get("checkout_coupon_id")
+
+    if not coupon_id:
+        return data
+
+    coupon = Coupon.objects.filter(id=coupon_id).first()
+
+    if not coupon or not coupon.is_valid():
+        request.session.pop("checkout_coupon_id", None)
+
+        messages.warning(
+            request,
+            "The applied coupon is no longer valid."
+        )
+
+        return data
+
+    if data["product_total"] < coupon.min_order_amount:
+        request.session.pop("checkout_coupon_id", None)
+
+        messages.warning(
+            request,
+            "The order total no longer meets the minimum "
+            "amount for this coupon."
+        )
+
+        return data
+
+    coupon_discount = coupon.calculate_discount(
+        data["product_total"]
     )
+
+    if coupon_discount <= 0:
+        request.session.pop("checkout_coupon_id", None)
+
+        messages.warning(
+            request,
+            "This coupon cannot be applied to your order."
+        )
+
+        return data
+
+    data["applied_coupon"] = coupon
+    data["coupon_code"] = coupon.code
+    data["coupon_discount"] = coupon_discount
+    data["coupon_applied"] = True
+
+    data["grand_total"] = (
+        data["product_total"]
+        - coupon_discount
+        + data["shipping_charge"]
+    )
+
+    return data
+
+
+def get_coupon_for_order(request, product_total):
+    """
+    Revalidate and lock the coupon during order placement.
+
+    Must be called inside transaction.atomic().
+
+    Returns:
+        coupon, coupon_discount, is_valid
+    """
+
+    coupon_id = request.session.get("checkout_coupon_id")
+
+    if not coupon_id:
+        return None, Decimal("0.00"), True
+
+    try:
+        coupon_id = int(coupon_id)
+    except (TypeError, ValueError):
+        request.session.pop("checkout_coupon_id", None)
+
+        messages.error(
+            request,
+            "Your coupon session is invalid. "
+            "Please apply the coupon again."
+        )
+
+        return None, Decimal("0.00"), False
+
+    coupon = (
+        Coupon.objects
+        .select_for_update()
+        .filter(id=coupon_id)
+        .first()
+    )
+
+    if not coupon or not coupon.is_valid():
+        request.session.pop("checkout_coupon_id", None)
+
+        messages.error(
+            request,
+            "This coupon is no longer available. "
+            "Please review your order."
+        )
+
+        return None, Decimal("0.00"), False
+
+    if product_total < coupon.min_order_amount:
+        request.session.pop("checkout_coupon_id", None)
+
+        messages.error(
+            request,
+            "Your order does not meet the minimum "
+            "amount required for this coupon."
+        )
+
+        return None, Decimal("0.00"), False
+
+    coupon_discount = coupon.calculate_discount(product_total)
+
+    if coupon_discount <= 0:
+        request.session.pop("checkout_coupon_id", None)
+
+        messages.error(
+            request,
+            "This coupon cannot be applied to your order."
+        )
+
+        return None, Decimal("0.00"), False
+
+    return coupon, coupon_discount, True
+
+
+def increase_coupon_usage(coupon):
+    """Increase coupon usage once after creating an order."""
+
+    if not coupon:
+        return
+
+    coupon.used_count += 1
+    coupon.save(update_fields=["used_count"])
 
 
 # ---------------------------------------------------------
@@ -96,11 +248,7 @@ def direct_buy_return_url(request):
 
 @require_POST
 def buy_now(request, product_id):
-    """
-    Start a direct checkout for one product.
-
-    The customer's existing cart is not modified.
-    """
+    """Start direct checkout without modifying the cart."""
 
     product = get_object_or_404(
         Product,
@@ -110,15 +258,12 @@ def buy_now(request, product_id):
     )
 
     try:
-        quantity = int(
-            request.POST.get("quantity", 1)
-        )
+        quantity = int(request.POST.get("quantity", 1))
 
         if quantity < 1:
             raise ValueError
 
     except (ValueError, TypeError):
-
         messages.error(
             request,
             "Please select a valid quantity."
@@ -130,7 +275,6 @@ def buy_now(request, product_id):
         )
 
     if product.stock <= 0:
-
         messages.warning(
             request,
             f"{product.name} is currently out of stock."
@@ -142,7 +286,6 @@ def buy_now(request, product_id):
         )
 
     if quantity > product.stock:
-
         messages.error(
             request,
             f"Only {product.stock} units of "
@@ -154,38 +297,25 @@ def buy_now(request, product_id):
             slug=product.slug
         )
 
-    # Start a fresh checkout selection.
     clear_checkout_selection(request)
 
-    # Store Buy Now separately from the cart.
     request.session["direct_buy_checkout"] = {
         "product_id": product.id,
         "quantity": quantity,
     }
 
-    # Guest checkout.
     if not request.user.is_authenticated:
-
         messages.info(
             request,
             "Please log in to continue with your purchase."
         )
 
-        login_url = reverse(
-            "accounts:customer_login"
-        )
+        login_url = reverse("accounts:customer_login")
+        next_url = reverse("checkout:address")
 
-        next_url = reverse(
-            "checkout:address"
-        )
+        return redirect(f"{login_url}?next={next_url}")
 
-        return redirect(
-            f"{login_url}?next={next_url}"
-        )
-
-    return redirect(
-        "checkout:address"
-    )
+    return redirect("checkout:address")
 
 
 # ---------------------------------------------------------
@@ -193,33 +323,21 @@ def buy_now(request, product_id):
 # ---------------------------------------------------------
 
 def get_direct_buy_data(request):
-    """
-    Prepare checkout data for one directly purchased product.
+    """Prepare checkout data for one Buy Now product."""
 
-    Does not read or modify the customer's cart.
-    """
-
-    direct_buy = request.session.get(
-        "direct_buy_checkout"
-    )
+    direct_buy = request.session.get("direct_buy_checkout")
 
     if not direct_buy:
         return None
 
     try:
-        product_id = int(
-            direct_buy.get("product_id")
-        )
-
-        quantity = int(
-            direct_buy.get("quantity")
-        )
+        product_id = int(direct_buy.get("product_id"))
+        quantity = int(direct_buy.get("quantity"))
 
         if quantity < 1:
             raise ValueError
 
     except (ValueError, TypeError, AttributeError):
-
         clear_direct_buy_checkout(request)
         clear_checkout_selection(request)
 
@@ -231,16 +349,18 @@ def get_direct_buy_data(request):
 
         return None
 
-    product = Product.objects.filter(
-        id=product_id,
-        is_active=True,
-        category__is_active=True
-    ).select_related(
-        "category"
-    ).first()
+    product = (
+        Product.objects
+        .filter(
+            id=product_id,
+            is_active=True,
+            category__is_active=True
+        )
+        .select_related("category")
+        .first()
+    )
 
     if not product:
-
         clear_direct_buy_checkout(request)
         clear_checkout_selection(request)
 
@@ -252,7 +372,6 @@ def get_direct_buy_data(request):
         return None
 
     if product.stock <= 0:
-
         messages.warning(
             request,
             f"{product.name} is currently out of stock."
@@ -261,7 +380,6 @@ def get_direct_buy_data(request):
         return None
 
     if quantity > product.stock:
-
         messages.warning(
             request,
             f"Only {product.stock} units of "
@@ -271,25 +389,15 @@ def get_direct_buy_data(request):
         return None
 
     unit_price = product.selling_price
-
-    total_price = (
-        unit_price * quantity
-    )
+    total_price = unit_price * quantity
 
     discount_per_item = max(
-        product.original_price
-        - product.selling_price,
+        product.original_price - product.selling_price,
         Decimal("0.00")
     )
 
-    discount_total = (
-        discount_per_item * quantity
-    )
-
-    original_total = (
-        product.original_price * quantity
-    )
-
+    discount_total = discount_per_item * quantity
+    original_total = product.original_price * quantity
     product_total = total_price
 
     shipping_charge = (
@@ -298,9 +406,7 @@ def get_direct_buy_data(request):
         else SHIPPING_CHARGE
     )
 
-    grand_total = (
-        product_total + shipping_charge
-    )
+    grand_total = product_total + shipping_charge
 
     cart_items = [
         {
@@ -312,7 +418,7 @@ def get_direct_buy_data(request):
         }
     ]
 
-    return {
+    checkout_data = {
         "cart_items": cart_items,
         "original_total": original_total,
         "product_total": product_total,
@@ -320,11 +426,14 @@ def get_direct_buy_data(request):
         "shipping_charge": shipping_charge,
         "free_shipping_threshold": FREE_SHIPPING_THRESHOLD,
         "grand_total": grand_total,
-
-        # Identifies direct checkout in templates.
         "is_direct_buy": True,
         "direct_buy_product": product,
     }
+
+    return add_coupon_to_checkout_data(
+        request,
+        checkout_data
+    )
 
 
 # ---------------------------------------------------------
@@ -333,83 +442,93 @@ def get_direct_buy_data(request):
 
 def get_checkout_data(request):
     """
-    Prepare checkout data.
-
-    Supports:
-    1. Normal cart checkout
-    2. Direct Buy Now checkout
+    Prepare checkout data for selected cart products
+    or a direct Buy Now product.
     """
 
-    # Direct Buy Now takes priority.
-    if request.session.get(
-        "direct_buy_checkout"
-    ):
+    if request.session.get("direct_buy_checkout"):
         return get_direct_buy_data(request)
 
-    cart_rows = CartItem.objects.filter(
-        user=request.user
-    ).select_related(
-        "product",
-        "product__category"
+    selected_product_ids = get_selected_cart_product_ids(
+        request
     )
 
-    # Remove inactive products/categories.
-    for cart_item in cart_rows:
-
-        if (
-            not cart_item.product.is_active
-            or not cart_item.product.category.is_active
-        ):
-            cart_item.delete()
-
-    # Get available cart products.
-    available_items = CartItem.objects.filter(
-        user=request.user,
-        product__is_active=True,
-        product__category__is_active=True,
-        product__stock__gt=0
-    ).select_related(
-        "product",
-        "product__category"
-    )
-
-    if not available_items.exists():
-
+    if not selected_product_ids:
         messages.warning(
             request,
-            "No available products in your cart. "
-            "Please add available products to continue."
+            "Please select at least one product "
+            "from your cart to continue."
         )
+
+        return None
+
+    selected_cart_items = list(
+        CartItem.objects
+        .filter(
+            user=request.user,
+            product_id__in=selected_product_ids
+        )
+        .select_related(
+            "product",
+            "product__category"
+        )
+        .order_by("product_id")
+    )
+
+    if len(selected_cart_items) != len(selected_product_ids):
+        messages.warning(
+            request,
+            "Some selected products are no longer "
+            "in your cart. Please select your products again."
+        )
+
+        clear_checkout_selection(request)
 
         return None
 
     cart_items = []
 
-    for item in available_items:
+    for cart_item in selected_cart_items:
+        product = cart_item.product
 
-        if item.quantity > item.product.stock:
-
+        if (
+            not product.is_active
+            or not product.category.is_active
+        ):
             messages.warning(
                 request,
-                f"Only {item.product.stock} units of "
-                f"{item.product.name} are currently available. "
+                f"{product.name} is currently unavailable."
+            )
+
+            return None
+
+        if product.stock <= 0:
+            messages.warning(
+                request,
+                f"{product.name} is currently out of stock."
+            )
+
+            return None
+
+        if cart_item.quantity > product.stock:
+            messages.warning(
+                request,
+                f"Only {product.stock} units of "
+                f"{product.name} are currently available. "
                 "Please update your cart."
             )
 
             return None
 
-        cart_items.append(
-            {
-                "product": item.product,
-                "quantity": item.quantity,
-                "unit_price": item.product.selling_price,
-                "total_price": (
-                    item.product.selling_price
-                    * item.quantity
-                ),
-                "is_out_of_stock": False,
-            }
-        )
+        cart_items.append({
+            "product": product,
+            "quantity": cart_item.quantity,
+            "unit_price": product.selling_price,
+            "total_price": (
+                product.selling_price * cart_item.quantity
+            ),
+            "is_out_of_stock": False,
+        })
 
     product_total = sum(
         (
@@ -432,9 +551,7 @@ def get_checkout_data(request):
         Decimal("0.00")
     )
 
-    original_total = (
-        product_total + discount_total
-    )
+    original_total = product_total + discount_total
 
     shipping_charge = (
         Decimal("0.00")
@@ -442,11 +559,9 @@ def get_checkout_data(request):
         else SHIPPING_CHARGE
     )
 
-    grand_total = (
-        product_total + shipping_charge
-    )
+    grand_total = product_total + shipping_charge
 
-    return {
+    checkout_data = {
         "cart_items": cart_items,
         "original_total": original_total,
         "product_total": product_total,
@@ -457,6 +572,11 @@ def get_checkout_data(request):
         "is_direct_buy": False,
     }
 
+    return add_coupon_to_checkout_data(
+        request,
+        checkout_data
+    )
+
 
 # ---------------------------------------------------------
 # CHECKOUT VALIDATION
@@ -466,19 +586,10 @@ def redirect_if_cart_invalid(request):
     checkout_data = get_checkout_data(request)
 
     if checkout_data is None:
+        if request.session.get("direct_buy_checkout"):
+            return redirect(direct_buy_return_url(request))
 
-        # Direct checkout should return to its product page,
-        # not the customer's cart.
-        if request.session.get(
-            "direct_buy_checkout"
-        ):
-            return redirect(
-                direct_buy_return_url(request)
-            )
-
-        return redirect(
-            "cart:cart_detail"
-        )
+        return redirect("cart:cart_detail")
 
     return checkout_data
 
@@ -487,19 +598,11 @@ def redirect_if_cart_invalid(request):
 # ADDRESS SELECTION
 # ---------------------------------------------------------
 
-@login_required(
-    login_url="accounts:customer_login"
-)
+@login_required(login_url="accounts:customer_login")
 def address_selection(request):
+    checkout_data = redirect_if_cart_invalid(request)
 
-    checkout_data = redirect_if_cart_invalid(
-        request
-    )
-
-    if not isinstance(
-        checkout_data,
-        dict
-    ):
+    if not isinstance(checkout_data, dict):
         return checkout_data
 
     addresses = Address.objects.filter(
@@ -510,39 +613,30 @@ def address_selection(request):
     )
 
     if request.method == "POST":
-
-        address_id = request.POST.get(
-            "address_id"
-        )
+        address_id = request.POST.get("address_id")
 
         selected_address = addresses.filter(
             id=address_id
         ).first()
 
         if not selected_address:
-
             messages.error(
                 request,
                 "Please select a valid delivery address."
             )
 
-            return redirect(
-                "checkout:address"
-            )
+            return redirect("checkout:address")
 
-        request.session[
-            "checkout_address_id"
-        ] = selected_address.id
+        request.session["checkout_address_id"] = (
+            selected_address.id
+        )
 
-        # Reset payment when address changes.
         request.session.pop(
             "checkout_payment_method",
             None
         )
 
-        return redirect(
-            "checkout:payment"
-        )
+        return redirect("checkout:payment")
 
     selected_address_id = request.session.get(
         "checkout_address_id"
@@ -553,32 +647,20 @@ def address_selection(request):
     ).first()
 
     if not selected_address:
-
         selected_address = addresses.filter(
             is_default=True
         ).first()
 
     if not selected_address:
-
         selected_address = addresses.first()
 
     if selected_address:
-
-        request.session[
-            "checkout_address_id"
-        ] = selected_address.id
-
+        request.session["checkout_address_id"] = (
+            selected_address.id
+        )
     else:
-
-        request.session.pop(
-            "checkout_address_id",
-            None
-        )
-
-        request.session.pop(
-            "checkout_payment_method",
-            None
-        )
+        request.session.pop("checkout_address_id", None)
+        request.session.pop("checkout_payment_method", None)
 
     return render(
         request,
@@ -595,19 +677,11 @@ def address_selection(request):
 # PAYMENT SELECTION
 # ---------------------------------------------------------
 
-@login_required(
-    login_url="accounts:customer_login"
-)
+@login_required(login_url="accounts:customer_login")
 def payment_selection(request):
+    checkout_data = redirect_if_cart_invalid(request)
 
-    checkout_data = redirect_if_cart_invalid(
-        request
-    )
-
-    if not isinstance(
-        checkout_data,
-        dict
-    ):
+    if not isinstance(checkout_data, dict):
         return checkout_data
 
     selected_address_id = request.session.get(
@@ -620,51 +694,37 @@ def payment_selection(request):
     ).first()
 
     if not selected_address:
-
         messages.warning(
             request,
             "Please select a delivery address first."
         )
 
-        return redirect(
-            "checkout:address"
-        )
+        return redirect("checkout:address")
 
     if request.method == "POST":
+        payment_method = request.POST.get("payment_method")
 
-        payment_method = request.POST.get(
-            "payment_method"
-        )
-
-        # COD is the only supported payment method.
         if payment_method != "cash_on_delivery":
-
             messages.error(
                 request,
                 "Please select Cash on Delivery to continue."
             )
 
-            return redirect(
-                "checkout:payment"
-            )
+            return redirect("checkout:payment")
 
-        request.session[
-            "checkout_payment_method"
-        ] = payment_method
-
-        return redirect(
-            "checkout:confirm"
+        request.session["checkout_payment_method"] = (
+            payment_method
         )
+
+        return redirect("checkout:confirm")
 
     return render(
         request,
         "checkout/payment.html",
         {
             "selected_address": selected_address,
-            "selected_payment_method": (
-                request.session.get(
-                    "checkout_payment_method"
-                )
+            "selected_payment_method": request.session.get(
+                "checkout_payment_method"
             ),
             **checkout_data,
         }
@@ -672,49 +732,113 @@ def payment_selection(request):
 
 
 # ---------------------------------------------------------
+# APPLY COUPON
+# ---------------------------------------------------------
+
+@login_required(login_url="accounts:customer_login")
+@require_POST
+def apply_coupon(request):
+    checkout_data = redirect_if_cart_invalid(request)
+
+    if not isinstance(checkout_data, dict):
+        return checkout_data
+
+    code = request.POST.get("coupon_code", "").strip()
+
+    if not code:
+        messages.error(
+            request,
+            "Please enter a coupon code."
+        )
+
+        return redirect("checkout:payment")
+
+    coupon = Coupon.objects.filter(
+        code__iexact=code
+    ).first()
+
+    if not coupon or not coupon.is_valid():
+        messages.error(
+            request,
+            "Invalid or expired coupon code."
+        )
+
+        return redirect("checkout:payment")
+
+    if checkout_data["product_total"] < coupon.min_order_amount:
+        messages.error(
+            request,
+            f"This coupon requires a minimum product "
+            f"total of ₹{coupon.min_order_amount:.2f}."
+        )
+
+        return redirect("checkout:payment")
+
+    coupon_discount = coupon.calculate_discount(
+        checkout_data["product_total"]
+    )
+
+    if coupon_discount <= 0:
+        messages.error(
+            request,
+            "This coupon cannot be applied to your order."
+        )
+
+        return redirect("checkout:payment")
+
+    request.session["checkout_coupon_id"] = coupon.id
+
+    messages.success(
+        request,
+        f"Coupon {coupon.code} applied successfully! "
+        f"You saved ₹{coupon_discount:.2f}."
+    )
+
+    return redirect("checkout:payment")
+
+
+# ---------------------------------------------------------
+# REMOVE COUPON
+# ---------------------------------------------------------
+
+@login_required(login_url="accounts:customer_login")
+@require_POST
+def remove_coupon(request):
+    request.session.pop("checkout_coupon_id", None)
+
+    messages.info(
+        request,
+        "Coupon removed from your order."
+    )
+
+    return redirect("checkout:payment")
+
+
+# ---------------------------------------------------------
 # DIRECT BUY ORDER PLACEMENT
 # ---------------------------------------------------------
 
 def place_direct_buy_order(request):
-    """
-    Place an order for the product stored in Buy Now session.
+    """Place an order for the product in the Buy Now session."""
 
-    The customer's cart is never modified.
-    """
-
-    direct_buy = request.session.get(
-        "direct_buy_checkout"
-    )
+    direct_buy = request.session.get("direct_buy_checkout")
 
     if not direct_buy:
-
         messages.warning(
             request,
             "Your direct checkout session has expired."
         )
 
-        return redirect(
-            "cart:cart_detail"
-        )
+        return redirect("cart:cart_detail")
 
     try:
-        product_id = int(
-            direct_buy.get("product_id")
-        )
-
-        quantity = int(
-            direct_buy.get("quantity")
-        )
+        product_id = int(direct_buy.get("product_id"))
+        quantity = int(direct_buy.get("quantity"))
 
         if quantity < 1:
             raise ValueError
 
-    except (
-        ValueError,
-        TypeError,
-        AttributeError
-    ):
-
+    except (ValueError, TypeError, AttributeError):
         clear_direct_buy_checkout(request)
         clear_checkout_selection(request)
 
@@ -723,36 +847,26 @@ def place_direct_buy_order(request):
             "Your direct checkout session is invalid."
         )
 
-        return redirect(
-            "storefront:shop"
-        )
+        return redirect("storefront:shop")
 
     selected_address_id = request.session.get(
         "checkout_address_id"
     )
 
-    # Validate payment method again.
     if (
-        request.session.get(
-            "checkout_payment_method"
-        )
+        request.session.get("checkout_payment_method")
         != Order.PaymentMethod.CASH_ON_DELIVERY
     ):
-
         messages.warning(
             request,
             "Please select Cash on Delivery to continue."
         )
 
-        return redirect(
-            "checkout:payment"
-        )
+        return redirect("checkout:payment")
 
     try:
-
         with transaction.atomic():
 
-            # Lock product row before checking stock.
             product = (
                 Product.objects
                 .select_for_update()
@@ -766,7 +880,6 @@ def place_direct_buy_order(request):
             )
 
             if not product:
-
                 clear_direct_buy_checkout(request)
                 clear_checkout_selection(request)
 
@@ -775,16 +888,9 @@ def place_direct_buy_order(request):
                     "This product is no longer available."
                 )
 
-                return redirect(
-                    "storefront:shop"
-                )
+                return redirect("storefront:shop")
 
-            # Final stock validation.
-            if (
-                product.stock <= 0
-                or quantity > product.stock
-            ):
-
+            if product.stock <= 0 or quantity > product.stock:
                 available_stock = product.stock
 
                 clear_direct_buy_checkout(request)
@@ -801,36 +907,25 @@ def place_direct_buy_order(request):
                     slug=product.slug
                 )
 
-            # Verify address belongs to customer.
             delivery_address = Address.objects.filter(
                 id=selected_address_id,
                 user=request.user
             ).first()
 
             if not delivery_address:
-
                 messages.warning(
                     request,
                     "Please select a delivery address again."
                 )
 
-                return redirect(
-                    "checkout:address"
-                )
+                return redirect("checkout:address")
 
-            # Calculate order totals.
-            original_total = (
-                product.original_price * quantity
-            )
-
-            product_total = (
-                product.selling_price * quantity
-            )
+            original_total = product.original_price * quantity
+            product_total = product.selling_price * quantity
 
             discount_total = (
                 max(
-                    product.original_price
-                    - product.selling_price,
+                    product.original_price - product.selling_price,
                     Decimal("0.00")
                 )
                 * quantity
@@ -842,11 +937,22 @@ def place_direct_buy_order(request):
                 else SHIPPING_CHARGE
             )
 
-            grand_total = (
-                product_total + shipping_charge
+            coupon, coupon_discount, coupon_valid = (
+                get_coupon_for_order(
+                    request,
+                    product_total
+                )
             )
 
-            # Create order.
+            if not coupon_valid:
+                return redirect("checkout:payment")
+
+            grand_total = (
+                product_total
+                - coupon_discount
+                + shipping_charge
+            )
+
             order = Order.objects.create(
                 user=request.user,
 
@@ -864,25 +970,18 @@ def place_direct_buy_order(request):
                 shipping_charge=shipping_charge,
                 grand_total=grand_total,
 
-                payment_method=(
-                    Order.PaymentMethod.CASH_ON_DELIVERY
-                ),
+                coupon=coupon,
+                coupon_code=coupon.code if coupon else "",
+                coupon_discount=coupon_discount,
 
-                payment_status=(
-                    Order.PaymentStatus.PENDING
-                ),
-
+                payment_method=Order.PaymentMethod.CASH_ON_DELIVERY,
+                payment_status=Order.PaymentStatus.PENDING,
                 status=Order.OrderStatus.PENDING,
             )
 
-            # Capture stock before deduction.
             stock_before = product.stock
+            stock_after = stock_before - quantity
 
-            stock_after = (
-                stock_before - quantity
-            )
-
-            # Create order item snapshot.
             order_item = OrderItem.objects.create(
                 order=order,
                 product=product,
@@ -899,21 +998,14 @@ def place_direct_buy_order(request):
 
                 original_price=product.original_price,
                 selling_price=product.selling_price,
-
                 quantity=quantity,
             )
 
-            # Deduct stock.
             product.stock = stock_after
-
             product.save(
-                update_fields=[
-                    "stock",
-                    "updated_at"
-                ]
+                update_fields=["stock", "updated_at"]
             )
 
-            # Record inventory transaction.
             InventoryTransaction.objects.create(
                 product=product,
                 order=order,
@@ -937,8 +1029,10 @@ def place_direct_buy_order(request):
                 created_by=request.user,
             )
 
-    except Exception:
+            # Coupon usage increases once for this order.
+            increase_coupon_usage(coupon)
 
+    except Exception:
         logger.exception(
             "Unexpected error while placing a direct Shristi order"
         )
@@ -948,11 +1042,8 @@ def place_direct_buy_order(request):
             "We couldn't place your order. Please try again."
         )
 
-        return redirect(
-            "checkout:confirm"
-        )
+        return redirect("checkout:confirm")
 
-    # Clear direct checkout after successful order.
     clear_direct_buy_checkout(request)
     clear_checkout_selection(request)
 
@@ -971,19 +1062,11 @@ def place_direct_buy_order(request):
 # CONFIRM ORDER
 # ---------------------------------------------------------
 
-@login_required(
-    login_url="accounts:customer_login"
-)
+@login_required(login_url="accounts:customer_login")
 def confirm_order(request):
+    checkout_data = redirect_if_cart_invalid(request)
 
-    checkout_data = redirect_if_cart_invalid(
-        request
-    )
-
-    if not isinstance(
-        checkout_data,
-        dict
-    ):
+    if not isinstance(checkout_data, dict):
         return checkout_data
 
     selected_address_id = request.session.get(
@@ -1000,33 +1083,22 @@ def confirm_order(request):
     ).first()
 
     if not selected_address:
-
         messages.warning(
             request,
             "Please select a delivery address first."
         )
 
-        return redirect(
-            "checkout:address"
-        )
+        return redirect("checkout:address")
 
-    if (
-        payment_method
-        != Order.PaymentMethod.CASH_ON_DELIVERY
-    ):
-
+    if payment_method != Order.PaymentMethod.CASH_ON_DELIVERY:
         messages.warning(
             request,
             "Please select Cash on Delivery to continue."
         )
 
-        return redirect(
-            "checkout:payment"
-        )
+        return redirect("checkout:payment")
 
-    # GET: show confirmation page.
     if request.method == "GET":
-
         return render(
             request,
             "checkout/confirm_order.html",
@@ -1038,62 +1110,61 @@ def confirm_order(request):
             }
         )
 
-    # POST: place order.
     if request.method == "POST":
 
-        # IMPORTANT:
-        # Direct Buy Now must not place cart products.
-        if request.session.get(
-            "direct_buy_checkout"
-        ):
+        # -----------------------------------------
+        # DIRECT BUY NOW
+        # -----------------------------------------
 
-            return place_direct_buy_order(
-                request
+        if request.session.get("direct_buy_checkout"):
+            return place_direct_buy_order(request)
+
+        # -----------------------------------------
+        # NORMAL CART CHECKOUT
+        # -----------------------------------------
+
+        selected_product_ids = get_selected_cart_product_ids(
+            request
+        )
+
+        if not selected_product_ids:
+            messages.warning(
+                request,
+                "Please select at least one product "
+                "from your cart."
             )
 
-        # -------------------------------------------------
-        # NORMAL CART ORDER
-        # -------------------------------------------------
+            return redirect("cart:cart_detail")
 
         try:
-
             with transaction.atomic():
 
-                # Get current cart product IDs.
-                cart_product_ids = list(
-                    CartItem.objects.filter(
-                        user=request.user,
-                        product__is_active=True,
-                        product__category__is_active=True,
-                        product__stock__gt=0
-                    ).values_list(
-                        "product_id",
-                        flat=True
-                    )
-                )
-
-                # Lock product rows.
                 locked_products = {
                     product.id: product
                     for product in (
                         Product.objects
                         .select_for_update()
-                        .filter(
-                            id__in=cart_product_ids
-                        )
+                        .select_related("category")
+                        .filter(id__in=selected_product_ids)
                         .order_by("id")
                     )
                 }
 
-                # Lock and reload cart rows.
+                if len(locked_products) != len(selected_product_ids):
+                    messages.warning(
+                        request,
+                        "Some selected products are no longer "
+                        "available. Please review your cart."
+                    )
+
+                    return redirect("cart:cart_detail")
+
                 cart_items = list(
                     CartItem.objects
                     .select_for_update()
                     .filter(
                         user=request.user,
-                        product_id__in=locked_products,
-                        product__is_active=True,
-                        product__category__is_active=True
+                        product_id__in=selected_product_ids
                     )
                     .select_related(
                         "product",
@@ -1102,23 +1173,50 @@ def confirm_order(request):
                     .order_by("product_id")
                 )
 
+                if len(cart_items) != len(selected_product_ids):
+                    messages.warning(
+                        request,
+                        "Some selected products are no longer "
+                        "in your cart. Please select them again."
+                    )
+
+                    return redirect("cart:cart_detail")
+
                 purchasable_items = []
 
                 for cart_item in cart_items:
-
                     product = locked_products.get(
                         cart_item.product_id
                     )
 
+                    if not product:
+                        messages.warning(
+                            request,
+                            "A selected product is unavailable."
+                        )
+
+                        return redirect("cart:cart_detail")
+
                     if (
-                        not product
-                        or product.stock <= 0
+                        not product.is_active
+                        or not product.category.is_active
                     ):
-                        continue
+                        messages.warning(
+                            request,
+                            f"{product.name} is currently unavailable."
+                        )
 
-                    # Final stock validation.
+                        return redirect("cart:cart_detail")
+
+                    if product.stock <= 0:
+                        messages.warning(
+                            request,
+                            f"{product.name} is currently out of stock."
+                        )
+
+                        return redirect("cart:cart_detail")
+
                     if cart_item.quantity > product.stock:
-
                         messages.warning(
                             request,
                             f"Only {product.stock} units of "
@@ -1126,32 +1224,29 @@ def confirm_order(request):
                             "Please update your cart."
                         )
 
-                        return redirect(
-                            "cart:cart_detail"
-                        )
+                        return redirect("cart:cart_detail")
 
                     purchasable_items.append(
                         (cart_item, product)
                     )
 
                 if not purchasable_items:
-
                     messages.warning(
                         request,
-                        "No available products in your cart."
+                        "No selected products are available."
                     )
 
-                    return redirect(
-                        "cart:cart_detail"
-                    )
+                    return redirect("cart:cart_detail")
 
-                # Recalculate totals from database prices.
+                # ---------------------------------
+                # CALCULATE TOTALS
+                # ---------------------------------
+
                 original_total = Decimal("0.00")
                 discount_total = Decimal("0.00")
                 product_total = Decimal("0.00")
 
                 for cart_item, product in purchasable_items:
-
                     quantity = cart_item.quantity
 
                     original_total += (
@@ -1177,29 +1272,48 @@ def confirm_order(request):
                     else SHIPPING_CHARGE
                 )
 
-                grand_total = (
-                    product_total + shipping_charge
+                # ---------------------------------
+                # VALIDATE COUPON
+                # ---------------------------------
+
+                coupon, coupon_discount, coupon_valid = (
+                    get_coupon_for_order(
+                        request,
+                        product_total
+                    )
                 )
 
-                # Verify address ownership.
+                if not coupon_valid:
+                    return redirect("checkout:payment")
+
+                grand_total = (
+                    product_total
+                    - coupon_discount
+                    + shipping_charge
+                )
+
+                # ---------------------------------
+                # VALIDATE DELIVERY ADDRESS
+                # ---------------------------------
+
                 delivery_address = Address.objects.filter(
                     id=selected_address_id,
                     user=request.user
                 ).first()
 
                 if not delivery_address:
-
                     messages.warning(
                         request,
                         "Your delivery address could not be found. "
                         "Please select it again."
                     )
 
-                    return redirect(
-                        "checkout:address"
-                    )
+                    return redirect("checkout:address")
 
-                # Create order.
+                # ---------------------------------
+                # CREATE ORDER
+                # ---------------------------------
+
                 order = Order.objects.create(
                     user=request.user,
 
@@ -1217,29 +1331,25 @@ def confirm_order(request):
                     shipping_charge=shipping_charge,
                     grand_total=grand_total,
 
-                    payment_method=(
-                        Order.PaymentMethod.CASH_ON_DELIVERY
-                    ),
+                    coupon=coupon,
+                    coupon_code=coupon.code if coupon else "",
+                    coupon_discount=coupon_discount,
 
-                    payment_status=(
-                        Order.PaymentStatus.PENDING
-                    ),
-
+                    payment_method=Order.PaymentMethod.CASH_ON_DELIVERY,
+                    payment_status=Order.PaymentStatus.PENDING,
                     status=Order.OrderStatus.PENDING,
                 )
 
-                # Create order items and deduct stock.
-                for cart_item, product in purchasable_items:
+                # ---------------------------------
+                # CREATE ORDER ITEMS AND DEDUCT STOCK
+                # ---------------------------------
 
+                for cart_item, product in purchasable_items:
                     quantity = cart_item.quantity
 
                     stock_before = product.stock
+                    stock_after = stock_before - quantity
 
-                    stock_after = (
-                        stock_before - quantity
-                    )
-
-                    # Product snapshot.
                     order_item = OrderItem.objects.create(
                         order=order,
                         product=product,
@@ -1256,21 +1366,14 @@ def confirm_order(request):
 
                         original_price=product.original_price,
                         selling_price=product.selling_price,
-
                         quantity=quantity,
                     )
 
-                    # Deduct stock.
                     product.stock = stock_after
-
                     product.save(
-                        update_fields=[
-                            "stock",
-                            "updated_at"
-                        ]
+                        update_fields=["stock", "updated_at"]
                     )
 
-                    # Inventory transaction.
                     InventoryTransaction.objects.create(
                         product=product,
                         order=order,
@@ -1294,33 +1397,38 @@ def confirm_order(request):
                         created_by=request.user,
                     )
 
-                # Delete only the purchased cart rows.
+                # ---------------------------------
+                # INCREASE COUPON USAGE ONCE
+                # ---------------------------------
+
+                increase_coupon_usage(coupon)
+
+                # ---------------------------------
+                # REMOVE ONLY PURCHASED CART ITEMS
+                # ---------------------------------
+
+                purchased_cart_item_ids = [
+                    cart_item.id
+                    for cart_item, product in purchasable_items
+                ]
+
                 CartItem.objects.filter(
-                    id__in=[
-                        item.id
-                        for item, product
-                        in purchasable_items
-                    ],
-                    user=request.user
+                    user=request.user,
+                    id__in=purchased_cart_item_ids
                 ).delete()
 
         except Exception:
-
             logger.exception(
                 "Unexpected error while placing a Shristi order"
             )
 
             messages.error(
                 request,
-                "We couldn't place your order. "
-                "Please try again."
+                "We couldn't place your order. Please try again."
             )
 
-            return redirect(
-                "checkout:confirm"
-            )
+            return redirect("checkout:confirm")
 
-        # Clear checkout selections after success.
         clear_checkout_selection(request)
 
         messages.success(
@@ -1338,15 +1446,10 @@ def confirm_order(request):
 # ORDER SUCCESS
 # ---------------------------------------------------------
 
-@login_required(
-    login_url="accounts:customer_login"
-)
+@login_required(login_url="accounts:customer_login")
 def order_success(request, order_id):
-
     order = get_object_or_404(
-        Order.objects.prefetch_related(
-            "items"
-        ),
+        Order.objects.prefetch_related("items"),
         order_id=order_id,
         user=request.user
     )
@@ -1354,9 +1457,7 @@ def order_success(request, order_id):
     return render(
         request,
         "checkout/order_success.html",
-        {
-            "order": order
-        }
+        {"order": order}
     )
 
 
@@ -1364,18 +1465,12 @@ def order_success(request, order_id):
 # CANCEL CHECKOUT
 # ---------------------------------------------------------
 
-@login_required(
-    login_url="accounts:customer_login"
-)
+@login_required(login_url="accounts:customer_login")
 def cancel_checkout(request):
-
     is_direct_buy = bool(
-        request.session.get(
-            "direct_buy_checkout"
-        )
+        request.session.get("direct_buy_checkout")
     )
 
-    # Remember product page before clearing session.
     return_url = (
         direct_buy_return_url(request)
         if is_direct_buy
@@ -1390,78 +1485,48 @@ def cancel_checkout(request):
         "Checkout cancelled. Your cart is saved."
     )
 
-    return redirect(
-        return_url
-    )
+    return redirect(return_url)
 
 
 # ---------------------------------------------------------
 # ADD CHECKOUT ADDRESS
 # ---------------------------------------------------------
 
-@login_required(
-    login_url="accounts:customer_login"
-)
+@login_required(login_url="accounts:customer_login")
 def add_checkout_address(request):
-
     if request.method == "POST":
-
-        form = AddressForm(
-            request.POST
-        )
+        form = AddressForm(request.POST)
 
         if form.is_valid():
-
             with transaction.atomic():
-
-                address = form.save(
-                    commit=False
-                )
-
+                address = form.save(commit=False)
                 address.user = request.user
 
-                has_existing_address = (
-                    Address.objects.filter(
-                        user=request.user
-                    ).exists()
-                )
+                has_existing_address = Address.objects.filter(
+                    user=request.user
+                ).exists()
 
-                if (
-                    address.is_default
-                    or not has_existing_address
-                ):
-
+                if address.is_default or not has_existing_address:
                     Address.objects.filter(
                         user=request.user,
                         is_default=True
-                    ).update(
-                        is_default=False
-                    )
+                    ).update(is_default=False)
 
                     address.is_default = True
 
                 address.save()
 
-            request.session[
-                "checkout_address_id"
-            ] = address.id
-
-            request.session.pop(
-                "checkout_payment_method",
-                None
-            )
+            request.session["checkout_address_id"] = address.id
+            request.session.pop("checkout_payment_method", None)
 
             messages.success(
                 request,
                 "Delivery address added successfully!"
             )
 
-            return redirect(
-                "checkout:address"
-            )
+            return redirect("checkout:address")
 
     else:
-
         form = AddressForm()
 
     return render(
@@ -1482,11 +1547,8 @@ def add_checkout_address(request):
 # EDIT CHECKOUT ADDRESS
 # ---------------------------------------------------------
 
-@login_required(
-    login_url="accounts:customer_login"
-)
+@login_required(login_url="accounts:customer_login")
 def edit_checkout_address(request, address_id):
-
     address = get_object_or_404(
         Address,
         id=address_id,
@@ -1494,22 +1556,16 @@ def edit_checkout_address(request, address_id):
     )
 
     if request.method == "POST":
-
         form = AddressForm(
             request.POST,
             instance=address
         )
 
         if form.is_valid():
-
             with transaction.atomic():
-
-                updated_address = form.save(
-                    commit=False
-                )
+                updated_address = form.save(commit=False)
 
                 if updated_address.is_default:
-
                     Address.objects.filter(
                         user=request.user,
                         is_default=True
@@ -1521,29 +1577,18 @@ def edit_checkout_address(request, address_id):
 
                 updated_address.save()
 
-            request.session[
-                "checkout_address_id"
-            ] = address.id
-
-            request.session.pop(
-                "checkout_payment_method",
-                None
-            )
+            request.session["checkout_address_id"] = address.id
+            request.session.pop("checkout_payment_method", None)
 
             messages.success(
                 request,
                 "Delivery address updated successfully!"
             )
 
-            return redirect(
-                "checkout:address"
-            )
+            return redirect("checkout:address")
 
     else:
-
-        form = AddressForm(
-            instance=address
-        )
+        form = AddressForm(instance=address)
 
     return render(
         request,

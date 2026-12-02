@@ -1,0 +1,71 @@
+
+{% extends "shristi_admin/base.html" %}
+{% load static %}
+
+{% block title %}
+Delete Coupon | Shristi Admin
+{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'coupons/css/coupon_admin.css' %}">
+{% endblock %}
+
+{% block content %}
+
+<div class="coupon-page">
+
+    <div class="coupon-page-header">
+        <div>
+            <h1>Delete Coupon</h1>
+            <p>Remove a coupon from your store.</p>
+        </div>
+
+        <a href="{% url 'coupons:coupon_list' %}"
+           class="coupon-btn coupon-btn-secondary">
+            <i class="fa-solid fa-arrow-left"></i>
+            Back to Coupons
+        </a>
+    </div>
+
+    <div class="coupon-delete-card">
+
+        <h2>Are you sure you want to delete this coupon?</h2>
+
+        <p>
+            You are about to delete the following coupon:
+        </p>
+
+        <p>
+            Coupon code:
+            <span class="coupon-delete-code">
+                {{ coupon.code }}
+            </span>
+        </p>
+
+        <p>
+            This action cannot be undone.
+        </p>
+
+        <div class="coupon-delete-actions">
+
+            <form method="POST">
+                {% csrf_token %}
+
+                <button type="submit"
+                        class="coupon-btn coupon-btn-danger">
+                    <i class="fa-solid fa-trash"></i>
+                    Yes, Delete Coupon
+                </button>
+            </form>
+
+            <a href="{% url 'coupons:coupon_list' %}"
+               class="coupon-btn coupon-btn-secondary">
+                Cancel
+            </a>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}

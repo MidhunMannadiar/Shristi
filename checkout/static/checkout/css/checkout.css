@@ -623,3 +623,112 @@ body {
         font-size: 30px;
     }
 }
+
+
+/* =========================================
+   COUPON SECTION
+========================================= */
+
+.coupon-form {
+    margin-top: 20px;
+}
+
+.coupon-input-group {
+    display: flex;
+    align-items: stretch;
+    gap: 12px;
+}
+
+.coupon-input-group input {
+    flex: 1;
+    min-width: 0;
+    border: 1px solid #D8CEC2;
+    padding: 13px 15px;
+    background: #FFFFFF;
+    color: #49382C;
+    font-family: 'Jost', sans-serif;
+    font-size: 13px;
+    outline: none;
+    text-transform: uppercase;
+    transition: border-color 0.2s ease;
+}
+
+.coupon-input-group input:focus {
+    border-color: #49382C;
+}
+
+.coupon-input-group input::placeholder {
+    color: #A99E93;
+    text-transform: none;
+}
+
+/* Applied coupon message */
+
+.coupon-applied-message {
+    color: #49382C;
+    font-size: 13px;
+    margin: 0 0 18px;
+}
+
+/* Applied coupon details */
+
+.coupon-applied-details {
+    background: #FBF9F6;
+    border: 1px solid #E5DED5;
+    padding: 15px;
+    margin-bottom: 20px;
+}
+
+.coupon-applied-details .summary-row {
+    padding: 6px 0;
+}
+
+.coupon-applied-details .summary-row:last-child {
+    color: #49382C;
+    font-weight: 600;
+}
+
+/* Remove coupon button */
+
+.coupon-remove-button {
+    border: 1px solid #D8CEC2;
+    background: #FFFFFF;
+    color: #49382C;
+    padding: 12px 20px;
+    font-family: 'Jost', sans-serif;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.coupon-remove-button:hover {
+    background: #49382C;
+    color: #FFFFFF;
+    border-color: #49382C;
+}
+
+/* Apply coupon button */
+
+.coupon-input-group button {
+    white-space: nowrap;
+}
+
+/* =========================================
+   MOBILE RESPONSIVE
+========================================= */
+
+@media (max-width: 600px) {
+
+    .coupon-input-group {
+        flex-direction: column;
+    }
+
+    .coupon-input-group input {
+        width: 100%;
+    }
+
+    .coupon-input-group button {
+        width: 100%;
+    }
+
+}

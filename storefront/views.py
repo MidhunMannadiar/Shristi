@@ -1,18 +1,20 @@
 
-from django.shortcuts import render, get_object_or_404
-from products.models import Product, Category
+from django.shortcuts import render, get_object_or_404, redirect
 from django.core.paginator import Paginator
 from django.db.models import Q
 from django.http import JsonResponse
 from django.urls import reverse
-from .forms import ContactForm
 from django.conf import settings
-from django.shortcuts import redirect
 from django.contrib import messages
-from django.core.mail import send_mail, EmailMessage
+from django.core.mail import EmailMessage
+
+from products.models import Product, Category
+from wishlist.services import get_wishlist
+
+from .forms import ContactForm
+
 
 def home(request):
-
     categories = Category.objects.filter(
         is_active=True
     ).order_by("-created_at")
@@ -20,16 +22,13 @@ def home(request):
     contact_form = ContactForm(request.POST or None)
 
     if request.method == "POST":
-
         if contact_form.is_valid():
-
             name = contact_form.cleaned_data["name"]
             email = contact_form.cleaned_data["email"]
             subject = contact_form.cleaned_data["subject"]
             message = contact_form.cleaned_data["message"]
 
             try:
-
                 email_message = EmailMessage(
                     subject=f"Shristi Contact: {subject}",
                     body=(
@@ -76,7 +75,6 @@ def home(request):
 
 
 def all_categories(request):
-
     categories = Category.objects.filter(
         is_active=True
     ).order_by("-created_at")
@@ -179,6 +177,13 @@ def shop(request):
     page_number = request.GET.get("page")
     page_obj = paginator.get_page(page_number)
 
+    # Wishlist product IDs for the shop page
+    wishlist_products = get_wishlist(request)
+
+    wishlist_product_ids = [
+        product.id for product in wishlist_products
+    ]
+
     context = {
         "products": page_obj,
         "categories": categories,
@@ -192,12 +197,17 @@ def shop(request):
         "max_price": max_price,
         "availability": availability,
         "search_query": search_query,
+        "wishlist_product_ids": wishlist_product_ids,
     }
 
-    return render(request, "storefront/shop.html", context)
+    return render(
+        request,
+        "storefront/shop.html",
+        context
+    )
+
 
 def search_suggestions(request):
-
     query = request.GET.get("q", "").strip()
 
     # Return empty results for short searches
@@ -221,7 +231,6 @@ def search_suggestions(request):
     results = []
 
     for product in products:
-
         results.append({
             "name": product.name,
             "price": str(product.selling_price),
@@ -239,7 +248,6 @@ def search_suggestions(request):
     return JsonResponse({
         "results": results
     })
-
 
 
 def product_detail(request, slug):
@@ -260,10 +268,20 @@ def product_detail(request, slug):
         id=product.id
     ).order_by("-created_at")[:3]
 
+    # Check whether this product is already in the wishlist
+    wishlist_products = get_wishlist(request)
+
+    is_in_wishlist = product in wishlist_products
+
     context = {
         "product": product,
         "gallery_images": gallery_images,
         "similar_products": similar_products,
+        "is_in_wishlist": is_in_wishlist,
     }
 
-    return render(request, "storefront/product_detail.html", context)
+    return render(
+        request,
+        "storefront/product_detail.html",
+        context
+    )

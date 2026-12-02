@@ -1330,70 +1330,100 @@ def customer_order_detail(request, order_id):
 # =========================
 
 
-@login_required
+
+@login_required(login_url="accounts:customer_login")
 def customer_order_request(request, order_id, request_type):
+
+    # =========================================
+    # GET CUSTOMER ORDER
+    # =========================================
+
     order = get_object_or_404(
         Order,
         order_id=order_id,
         user=request.user
     )
 
-    # Only cancellation and return requests are supported.
+    # =========================================
+    # VALIDATE REQUEST TYPE
+    # =========================================
+
     if request_type not in ["cancel", "return"]:
-        messages.error(request, "Invalid order request.")
-        return redirect(
-            "orders:customer_order_detail",
-            order.order_id
+
+        messages.error(
+            request,
+            "Invalid order request."
         )
 
-    # Check whether the order is eligible for this request.
-    # Check whether the order is eligible for this request.
-    order_status = order.status
+        return redirect(
+            "orders:customer_order_detail",
+            order_id=order.order_id
+        )
+
+    # =========================================
+    # CHECK ORDER ELIGIBILITY
+    # =========================================
 
     if request_type == "cancel":
-        if order_status not in [
+
+        if order.status not in [
             Order.OrderStatus.PENDING,
             Order.OrderStatus.CONFIRMED,
             Order.OrderStatus.PROCESSING,
         ]:
+
             messages.error(
                 request,
                 "This order can no longer be cancelled."
             )
+
             return redirect(
                 "orders:customer_order_detail",
-                order.order_id
+                order_id=order.order_id
             )
 
     elif request_type == "return":
-        if order_status != Order.OrderStatus.DELIVERED:
+
+        if order.status != Order.OrderStatus.DELIVERED:
+
             messages.error(
                 request,
                 "Only delivered orders can be returned."
             )
+
             return redirect(
                 "orders:customer_order_detail",
-                order.order_id
+                order_id=order.order_id
             )
 
-    # Prevent duplicate pending requests of the same type.
+    # =========================================
+    # PREVENT DUPLICATE PENDING REQUESTS
+    # =========================================
+
     existing_request = OrderRequest.objects.filter(
         order=order,
         request_type=request_type,
-        status="pending"
+        status=OrderRequest.RequestStatus.PENDING
     ).exists()
 
     if existing_request:
+
         messages.warning(
             request,
             "You already have a pending request for this order."
         )
+
         return redirect(
             "orders:customer_order_detail",
-            order.order_id
+            order_id=order.order_id
         )
 
+    # =========================================
+    # PROCESS FORM
+    # =========================================
+
     if request.method == "POST":
+
         selected_reason = request.POST.get(
             "reason",
             ""
@@ -1404,18 +1434,23 @@ def customer_order_request(request, order_id, request_type):
             ""
         ).strip()
 
-        # Use the custom reason when "Other" is selected.
+        # Use custom reason when Other is selected.
         if selected_reason == "Other":
             reason = custom_reason
         else:
             reason = selected_reason
 
-        # Validate the reason.
+        # =========================================
+        # VALIDATE REASON
+        # =========================================
+
         if not reason:
+
             messages.error(
                 request,
                 "Please select or enter a reason."
             )
+
             return render(
                 request,
                 "orders/order_request_form.html",
@@ -1426,10 +1461,12 @@ def customer_order_request(request, order_id, request_type):
             )
 
         if len(reason) > 2000:
+
             messages.error(
                 request,
                 "The reason must be 2000 characters or less."
             )
+
             return render(
                 request,
                 "orders/order_request_form.html",
@@ -1439,35 +1476,44 @@ def customer_order_request(request, order_id, request_type):
                 }
             )
 
+        # =========================================
+        # VALIDATE RETURN IMAGE
+        # =========================================
+
         return_image = None
         image_error = False
 
-        # Image upload is optional and only used for returns.
         if request_type == "return":
+
             uploaded_image = request.FILES.get(
                 "return_image"
             )
 
             if uploaded_image:
+
                 max_image_size = 5 * 1024 * 1024
 
                 if uploaded_image.size > max_image_size:
+
                     messages.error(
                         request,
                         "Image size must be 5 MB or less."
                     )
+
                     image_error = True
+
                 else:
+
                     image_field = forms.ImageField(
                         required=False
                     )
 
                     try:
+
                         cleaned_image = image_field.clean(
                             uploaded_image
                         )
 
-                        # Validate the actual image format.
                         image_format = (
                             cleaned_image.image.format
                         )
@@ -1475,26 +1521,33 @@ def customer_order_request(request, order_id, request_type):
                         allowed_formats = [
                             "JPEG",
                             "PNG",
-                            "WEBP"
+                            "WEBP",
                         ]
 
                         if image_format not in allowed_formats:
+
                             messages.error(
                                 request,
                                 "Please upload a JPG, PNG, or WEBP image."
                             )
+
                             image_error = True
+
                         else:
+
                             return_image = cleaned_image
 
                     except ValidationError:
+
                         messages.error(
                             request,
                             "Please upload a valid image file."
                         )
+
                         image_error = True
 
         if image_error:
+
             return render(
                 request,
                 "orders/order_request_form.html",
@@ -1504,29 +1557,146 @@ def customer_order_request(request, order_id, request_type):
                 }
             )
 
-        # Create the order request.
-        OrderRequest.objects.create(
-            order=order,
-            request_type=request_type,
-            reason=reason,
-            return_image=return_image
-        )
+        # =========================================
+        # CREATE REQUEST AND UPDATE ORDER
+        # =========================================
 
-        if request_type == "return":
-            messages.success(
-                request,
-                "Your return request has been submitted successfully."
+        with transaction.atomic():
+
+            # Lock the order to prevent simultaneous
+            # cancellation requests from processing twice.
+            locked_order = get_object_or_404(
+                Order.objects.select_for_update(),
+                order_id=order_id,
+                user=request.user
             )
-        else:
-            messages.success(
-                request,
-                "Your cancellation request has been submitted successfully."
-            )
+
+            # Recheck order status after acquiring the lock.
+            if request_type == "cancel":
+
+                if locked_order.status not in [
+                    Order.OrderStatus.PENDING,
+                    Order.OrderStatus.CONFIRMED,
+                    Order.OrderStatus.PROCESSING,
+                ]:
+
+                    messages.error(
+                        request,
+                        "This order can no longer be cancelled."
+                    )
+
+                    return redirect(
+                        "orders:customer_order_detail",
+                        order_id=locked_order.order_id
+                    )
+
+            elif request_type == "return":
+
+                if locked_order.status != (
+                    Order.OrderStatus.DELIVERED
+                ):
+
+                    messages.error(
+                        request,
+                        "Only delivered orders can be returned."
+                    )
+
+                    return redirect(
+                        "orders:customer_order_detail",
+                        order_id=locked_order.order_id
+                    )
+
+            # Recheck duplicate pending requests.
+            duplicate_request = OrderRequest.objects.filter(
+                order=locked_order,
+                request_type=request_type,
+                status=OrderRequest.RequestStatus.PENDING
+            ).exists()
+
+            if duplicate_request:
+
+                messages.warning(
+                    request,
+                    "You already have a pending request for this order."
+                )
+
+                return redirect(
+                    "orders:customer_order_detail",
+                    order_id=locked_order.order_id
+                )
+
+            # -------------------------------------
+            # AUTOMATIC CANCELLATION
+            # -------------------------------------
+
+            if request_type == "cancel":
+
+                # Create cancellation as approved.
+                customer_request = OrderRequest.objects.create(
+                    order=locked_order,
+                    request_type=OrderRequest.RequestType.CANCEL,
+                    reason=reason,
+                    status=OrderRequest.RequestStatus.APPROVED,
+                    reviewed_at=timezone.now(),
+                )
+
+                # Restore product stock automatically.
+                restock_order_items(
+                    order=locked_order,
+                    customer_request=customer_request,
+                    admin_user=request.user,
+                    transaction_type=(
+                        InventoryTransaction.TransactionType
+                        .CANCELLATION_RESTOCK
+                    ),
+                )
+
+                # Cancel the order immediately.
+                locked_order.status = (
+                    Order.OrderStatus.CANCELLED
+                )
+
+                locked_order.save(
+                    update_fields=[
+                        "status",
+                        "updated_at",
+                    ]
+                )
+
+                messages.success(
+                    request,
+                    "Your order has been cancelled successfully."
+                )
+
+            # -------------------------------------
+            # RETURN REQUEST
+            # ADMIN APPROVAL REQUIRED
+            # -------------------------------------
+
+            elif request_type == "return":
+
+                OrderRequest.objects.create(
+                    order=locked_order,
+                    request_type=OrderRequest.RequestType.RETURN,
+                    reason=reason,
+                    return_image=return_image,
+                    status=OrderRequest.RequestStatus.PENDING,
+                )
+
+                messages.success(
+                    request,
+                    "Your return request has been submitted "
+                    "successfully. It is waiting for admin approval."
+                )
 
         return redirect(
             "orders:customer_order_detail",
-            order.order_id
+            order_id=order.order_id
         )
+
+    # =========================================
+    # DISPLAY REQUEST FORM
+    # =========================================
 
     return render(
         request,
@@ -1536,7 +1706,6 @@ def customer_order_request(request, order_id, request_type):
             "request_type": request_type,
         }
     )
-
 
 # =========================================
 # CUSTOMER INVOICE PREVIEW

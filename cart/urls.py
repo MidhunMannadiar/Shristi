@@ -34,4 +34,9 @@ urlpatterns = [
     views.save_for_later,
     name="save_for_later"
     ),
+    path(
+    "save-checkout-selection/",
+    views.save_checkout_selection,
+    name="save_checkout_selection",
+    ),
 ]

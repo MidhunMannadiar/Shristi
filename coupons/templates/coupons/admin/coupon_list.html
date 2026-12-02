@@ -1,0 +1,287 @@
+
+{% extends "shristi_admin/base.html" %}
+{% load static %}
+
+{% block title %}
+Coupon Management | Shristi Admin
+{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'coupons/css/coupon_admin.css' %}">
+{% endblock %}
+
+{% block content %}
+
+<div class="coupon-page">
+
+    <!-- Page Header -->
+    <div class="coupon-page-header">
+
+        <div>
+            <h1>Coupon Management</h1>
+            <p>
+                Create and manage discount coupons for Shristi.
+            </p>
+        </div>
+
+        <a href="{% url 'coupons:coupon_create' %}"
+           class="coupon-btn coupon-btn-primary">
+            <i class="fa-solid fa-plus"></i>
+            Create Coupon
+        </a>
+
+    </div>
+
+    <!-- Search and Filter -->
+    <div class="coupon-filter-card">
+
+        <form method="GET" class="coupon-filter-form">
+
+            <input
+                type="text"
+                name="q"
+                placeholder="Search coupon code"
+                value="{{ search_query }}"
+            >
+
+            <select name="status">
+
+                <option value="">
+                    All Status
+                </option>
+
+                <option value="active"
+                    {% if status_filter == "active" %}selected{% endif %}>
+                    Active
+                </option>
+
+                <option value="inactive"
+                    {% if status_filter == "inactive" %}selected{% endif %}>
+                    Inactive
+                </option>
+
+            </select>
+
+            <button type="submit"
+                    class="coupon-btn coupon-btn-primary">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                Search
+            </button>
+
+            <a href="{% url 'coupons:coupon_list' %}"
+               class="coupon-btn coupon-btn-secondary">
+                Clear
+            </a>
+
+        </form>
+
+    </div>
+
+    <!-- Coupon Table -->
+    <div class="coupon-table-card">
+
+        <div class="coupon-table-wrapper">
+
+            <table class="coupon-table">
+
+                <thead>
+                    <tr>
+                        <th>Coupon Code</th>
+                        <th>Discount</th>
+                        <th>Minimum Order</th>
+                        <th>Validity</th>
+                        <th>Usage</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for coupon in coupons %}
+
+                        <tr>
+
+                            <!-- Coupon Code -->
+                            <td>
+                                <span class="coupon-code">
+                                    {{ coupon.code }}
+                                </span>
+                            </td>
+
+                            <!-- Discount -->
+                            <td>
+                                <span class="coupon-discount">
+
+                                    {% if coupon.discount_type == "percentage" %}
+                                        {{ coupon.discount_value }}%
+                                    {% else %}
+                                        ₹{{ coupon.discount_value }}
+                                    {% endif %}
+
+                                </span>
+                            </td>
+
+                            <!-- Minimum Order -->
+                            <td>
+                                ₹{{ coupon.min_order_amount }}
+                            </td>
+
+                            <!-- Validity -->
+                            <td>
+                                {{ coupon.valid_from|date:"d M Y" }}
+                                -
+                                {{ coupon.valid_to|date:"d M Y" }}
+                            </td>
+
+                            <!-- Usage -->
+                            <td>
+                                {{ coupon.used_count }}
+
+                                /
+
+                                {% if coupon.usage_limit %}
+                                    {{ coupon.usage_limit }}
+                                {% else %}
+                                    Unlimited
+                                {% endif %}
+                            </td>
+
+                            <!-- Status -->
+                            <td>
+
+                                {% if coupon.is_active %}
+
+                                    <span class="coupon-status coupon-status-active">
+                                        Active
+                                    </span>
+
+                                {% else %}
+
+                                    <span class="coupon-status coupon-status-inactive">
+                                        Inactive
+                                    </span>
+
+                                {% endif %}
+
+                            </td>
+
+                            <!-- Actions -->
+                            <td>
+
+                                <div class="coupon-actions">
+
+                                    <a
+                                        href="{% url 'coupons:coupon_update' coupon.id %}"
+                                        class="coupon-btn coupon-btn-secondary">
+                                        Edit
+                                    </a>
+
+                                    <form
+                                        method="POST"
+                                        action="{% url 'coupons:coupon_toggle_status' coupon.id %}">
+
+                                        {% csrf_token %}
+
+                                        {% if coupon.is_active %}
+
+                                            <button
+                                                type="submit"
+                                                class="coupon-btn coupon-btn-warning">
+                                                Deactivate
+                                            </button>
+
+                                        {% else %}
+
+                                            <button
+                                                type="submit"
+                                                class="coupon-btn coupon-btn-success">
+                                                Activate
+                                            </button>
+
+                                        {% endif %}
+
+                                    </form>
+
+                                    <a
+                                        href="{% url 'coupons:coupon_delete' coupon.id %}"
+                                        class="coupon-btn coupon-btn-danger">
+                                        Delete
+                                    </a>
+
+                                </div>
+
+                            </td>
+
+                        </tr>
+
+                    {% empty %}
+
+                        <tr>
+                            <td colspan="7">
+
+                                <div class="coupon-empty-state">
+
+                                    <h3>No coupons found</h3>
+
+                                    <p>
+                                        Create a coupon or change your search filters.
+                                    </p>
+
+                                    <a
+                                        href="{% url 'coupons:coupon_create' %}"
+                                        class="coupon-btn coupon-btn-primary">
+                                        <i class="fa-solid fa-plus"></i>
+                                        Create Coupon
+                                    </a>
+
+                                </div>
+
+                            </td>
+                        </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+        <!-- Pagination -->
+        {% if page_obj.has_other_pages %}
+
+            <div class="coupon-pagination">
+
+                {% if page_obj.has_previous %}
+
+                    <a href="?q={{ search_query|urlencode }}&status={{ status_filter|urlencode }}&page={{ page_obj.previous_page_number }}">
+                        <i class="fa-solid fa-chevron-left"></i>
+                        Previous
+                    </a>
+
+                {% endif %}
+
+                <span>
+                    Page {{ page_obj.number }}
+                    of {{ page_obj.paginator.num_pages }}
+                </span>
+
+                {% if page_obj.has_next %}
+
+                    <a href="?q={{ search_query|urlencode }}&status={{ status_filter|urlencode }}&page={{ page_obj.next_page_number }}">
+                        Next
+                        <i class="fa-solid fa-chevron-right"></i>
+                    </a>
+
+                {% endif %}
+
+            </div>
+
+        {% endif %}
+
+    </div>
+
+</div>
+
+{% endblock %}

@@ -266,3 +266,86 @@ def update_cart_ajax(request, product_id):
             "cart_count": len(cart),
             "cart_total": str(cart.get_total_price()),
         })
+
+
+
+@login_required
+@require_POST
+def save_checkout_selection(request):
+    """
+    Save selected, in-stock cart products for checkout.
+    """
+
+    selected_ids = request.POST.getlist(
+        "selected_products"
+    )
+
+    # Remove duplicate IDs while preserving order.
+    selected_ids = list(dict.fromkeys(selected_ids))
+
+    if not selected_ids:
+        return JsonResponse({
+            "success": False,
+            "message": "Please select at least one product.",
+        }, status=400)
+
+    cart_items = CartItem.objects.filter(
+        user=request.user,
+        product_id__in=selected_ids
+    ).select_related("product")
+
+    cart_items_by_id = {
+        str(item.product_id): item
+        for item in cart_items
+    }
+
+    # Validate that every selected product belongs
+    # to the current user's cart.
+    if len(cart_items_by_id) != len(selected_ids):
+        return JsonResponse({
+            "success": False,
+            "message": "Some selected products are invalid.",
+        }, status=400)
+
+    # Validate stock before allowing checkout.
+    for product_id in selected_ids:
+
+        item = cart_items_by_id[product_id]
+
+        if item.product.stock <= 0:
+            return JsonResponse({
+                "success": False,
+                "message": (
+                    f"{item.product.name} is out of stock."
+                ),
+            }, status=400)
+
+        if item.quantity > item.product.stock:
+            return JsonResponse({
+                "success": False,
+                "message": (
+                    f"Only {item.product.stock} units of "
+                    f"{item.product.name} are available."
+                ),
+            }, status=400)
+
+        if (
+            not item.product.is_active
+            or not item.product.category.is_active
+        ):
+            return JsonResponse({
+                "success": False,
+                "message": (
+                    f"{item.product.name} is unavailable."
+                ),
+            }, status=400)
+
+    # Store selection in the user's session.
+    request.session["checkout_selected_products"] = (
+        selected_ids
+    )
+
+    return JsonResponse({
+        "success": True,
+        "selected_products": selected_ids,
+    })

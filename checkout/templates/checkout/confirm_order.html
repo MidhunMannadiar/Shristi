@@ -214,6 +214,39 @@
         font-size: 12px;
     }
 
+    /* Coupon discount */
+
+    .coupon-discount-row {
+        color: #3F7948;
+        font-weight: 500;
+    }
+
+    .coupon-discount-row span:last-child {
+        white-space: nowrap;
+    }
+
+    .confirm-coupon-message {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        margin-top: 18px;
+        padding: 14px 16px;
+        background: #F3F7F0;
+        border: 1px solid #DDE9D8;
+        color: #3F7948;
+        font-size: 13px;
+        line-height: 1.7;
+    }
+
+    .confirm-coupon-message i {
+        margin-top: 3px;
+        flex-shrink: 0;
+    }
+
+    .confirm-coupon-message strong {
+        font-weight: 600;
+    }
+
     /* Estimated arrival */
 
     .estimated-arrival-content {
@@ -510,6 +543,20 @@
         .order-processing-card h2 {
             font-size: 30px;
         }
+
+        .confirm-summary-row {
+            gap: 12px;
+            font-size: 13px;
+        }
+
+        .confirm-summary-row.total {
+            font-size: 17px;
+        }
+
+        .confirm-coupon-message {
+            padding: 12px;
+            font-size: 12px;
+        }
     }
 
     /* Accessibility */
@@ -521,9 +568,6 @@
             animation: none !important;
         }
     }
-
-    
-
 </style>
 {% endblock %}
 
@@ -578,7 +622,7 @@
         <h1>Confirm Order</h1>
 
         <p>
-            Review your order summary, payment, and delivery details.
+            Review your products, payment, and delivery details.
         </p>
 
         <a href="{% url 'checkout:cancel' %}"
@@ -592,56 +636,57 @@
     </div>
 
 
-    <!-- 1. ORDER SUMMARY -->
+    <!-- 1. PRODUCT DETAILS -->
     <section class="confirm-card">
 
-        <h3>ORDER SUMMARY</h3>
+        <h3>YOUR PRODUCTS ({{ cart_items|length }})</h3>
 
-        <div class="confirm-summary-row">
-            <span>Original Product Total</span>
-            <span>₹{{ original_total|floatformat:2 }}</span>
-        </div>
+        {% for item in cart_items %}
 
-        <div class="confirm-summary-row">
-            <span>Product Discount</span>
-            <span>- ₹{{ discount_total|floatformat:2 }}</span>
-        </div>
+            <div class="confirm-product">
 
-        <div class="confirm-summary-row">
-            <span>Product Total</span>
-            <span>₹{{ product_total|floatformat:2 }}</span>
-        </div>
+                {% if item.product.main_image %}
 
-        <div class="confirm-summary-row">
-            <span>Shipping</span>
-            <span>
-                {% if shipping_charge == 0 %}
-                    FREE
+                    <img src="{{ item.product.main_image.url }}"
+                         alt="{{ item.product.name }}"
+                         class="confirm-product-image">
+
                 {% else %}
-                    ₹{{ shipping_charge|floatformat:2 }}
+
+                    <div class="confirm-product-image"></div>
+
                 {% endif %}
-            </span>
-        </div>
 
-        <div class="confirm-summary-row total">
-            <span>Grand Total</span>
-            <span>₹{{ grand_total|floatformat:2 }}</span>
-        </div>
+                <div class="confirm-product-details">
 
-        {% if shipping_charge == 0 %}
+                    <h4>{{ item.product.name }}</h4>
 
-            <p class="free-shipping-note">
-                <i class="fa-solid fa-check-circle"></i>
-                Your order qualifies for free shipping.
-            </p>
+                    <div class="confirm-product-description">
+                        {{ item.product.description|truncatechars:100 }}
+                    </div>
 
-        {% else %}
+                    <div class="confirm-product-meta">
 
-            <p class="free-shipping-note">
-                Free shipping is available on orders of ₹499 or more.
-            </p>
+                        <span>
+                            Unit Price:
+                            ₹{{ item.unit_price|floatformat:2 }}
+                        </span>
 
-        {% endif %}
+                        <span>
+                            Quantity: {{ item.quantity }}
+                        </span>
+
+                    </div>
+
+                </div>
+
+                <div class="confirm-product-price">
+                    ₹{{ item.total_price|floatformat:2 }}
+                </div>
+
+            </div>
+
+        {% endfor %}
 
     </section>
 
@@ -725,57 +770,95 @@
     </section>
 
 
-    <!-- 5. PRODUCT DETAILS -->
+    <!-- 5. ORDER SUMMARY -->
     <section class="confirm-card">
 
-        <h3>YOUR PRODUCTS ({{ cart_items|length }})</h3>
+        <h3>ORDER SUMMARY</h3>
 
-        {% for item in cart_items %}
+        <div class="confirm-summary-row">
+            <span>Original Product Total</span>
+            <span>₹{{ original_total|floatformat:2 }}</span>
+        </div>
 
-            <div class="confirm-product">
+        <div class="confirm-summary-row">
+            <span>Product Discount</span>
+            <span>- ₹{{ discount_total|floatformat:2 }}</span>
+        </div>
 
-                {% if item.product.main_image %}
+        <div class="confirm-summary-row">
+            <span>Product Total</span>
+            <span>₹{{ product_total|floatformat:2 }}</span>
+        </div>
 
-                    <img src="{{ item.product.main_image.url }}"
-                         alt="{{ item.product.name }}"
-                         class="confirm-product-image">
-
+        <div class="confirm-summary-row">
+            <span>Shipping</span>
+            <span>
+                {% if shipping_charge == 0 %}
+                    FREE
                 {% else %}
-
-                    <div class="confirm-product-image"></div>
-
+                    ₹{{ shipping_charge|floatformat:2 }}
                 {% endif %}
+            </span>
+        </div>
 
-                <div class="confirm-product-details">
+        {% if coupon_applied %}
 
-                    <h4>{{ item.product.name }}</h4>
+            <div class="confirm-summary-row coupon-discount-row">
 
-                    <div class="confirm-product-description">
-                        {{ item.product.description|truncatechars:100 }}
-                    </div>
+                <span>
+                    Coupon Discount
+                    <strong>({{ coupon_code }})</strong>
+                </span>
 
-                    <div class="confirm-product-meta">
+                <span>
+                    - ₹{{ coupon_discount|floatformat:2 }}
+                </span>
 
-                        <span>
-                            Unit Price:
-                            ₹{{ item.unit_price|floatformat:2 }}
-                        </span>
+            </div>
 
-                        <span>
-                            Quantity: {{ item.quantity }}
-                        </span>
+        {% endif %}
 
-                    </div>
+        <div class="confirm-summary-row total">
+            <span>Grand Total</span>
+            <span>₹{{ grand_total|floatformat:2 }}</span>
+        </div>
 
-                </div>
+        {% if coupon_applied %}
 
-                <div class="confirm-product-price">
-                    ₹{{ item.total_price|floatformat:2 }}
+            <div class="confirm-coupon-message">
+
+                <i class="fa-solid fa-check-circle"></i>
+
+                <div>
+                    Coupon
+                    <strong>{{ coupon_code }}</strong>
+                    applied successfully.
+
+                    You saved
+                    <strong>
+                        ₹{{ coupon_discount|floatformat:2 }}
+                    </strong>
+                    on this order!
                 </div>
 
             </div>
 
-        {% endfor %}
+        {% endif %}
+
+        {% if shipping_charge == 0 %}
+
+            <p class="free-shipping-note">
+                <i class="fa-solid fa-check-circle"></i>
+                Your order qualifies for free shipping.
+            </p>
+
+        {% else %}
+
+            <p class="free-shipping-note">
+                Free shipping is available on orders of ₹499 or more.
+            </p>
+
+        {% endif %}
 
     </section>
 

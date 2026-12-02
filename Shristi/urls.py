@@ -29,6 +29,7 @@ urlpatterns = [
     path("checkout/", include("checkout.urls")),
     path("admin/orders/", include("orders.urls")),
     path("orders/",include("orders.customer_urls")),
+    path("", include("coupons.urls")),
 ]
 if settings.DEBUG:
     urlpatterns += static(
