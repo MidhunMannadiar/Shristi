@@ -357,9 +357,7 @@
         <header class="invoice-heading">
 
             <div>
-                <h1 class="invoice-brand">
-                    Shristi
-                </h1>
+                <h1 class="invoice-brand">Shristi</h1>
 
                 <div class="invoice-brand-subtitle">
                     Handcrafted pieces for your home
@@ -400,9 +398,7 @@
 
         <section class="invoice-section">
 
-            <h2 class="invoice-section-title">
-                Bill To
-            </h2>
+            <h2 class="invoice-section-title">Bill To</h2>
 
             <div class="invoice-customer">
 
@@ -432,9 +428,7 @@
 
         <section class="invoice-section">
 
-            <h2 class="invoice-section-title">
-                Order Items
-            </h2>
+            <h2 class="invoice-section-title">Order Items</h2>
 
             <table class="invoice-products">
 
@@ -463,9 +457,7 @@
                                 </span>
                             </td>
 
-                            <td>
-                                {{ item.quantity }}
-                            </td>
+                            <td>{{ item.quantity }}</td>
 
                             <td class="text-right">
                                 ₹{{ item.selling_price|floatformat:2 }}
@@ -480,9 +472,7 @@
                     {% empty %}
 
                         <tr>
-                            <td colspan="4">
-                                No order items found.
-                            </td>
+                            <td colspan="4">No order items found.</td>
                         </tr>
 
                     {% endfor %}
@@ -507,13 +497,32 @@
                     </strong>
                 </div>
 
-                <div class="invoice-summary-row discount">
-                    <span>Discount</span>
+                {% if order.discount_total > 0 %}
+                    <div class="invoice-summary-row discount">
+                        <span>Product Discount</span>
 
-                    <strong>
-                        - ₹{{ order.discount_total|floatformat:2 }}
-                    </strong>
-                </div>
+                        <strong>
+                            - ₹{{ order.discount_total|floatformat:2 }}
+                        </strong>
+                    </div>
+                {% endif %}
+
+                <!-- COUPON DISCOUNT -->
+
+                {% if order.coupon_discount > 0 %}
+                    <div class="invoice-summary-row discount">
+                        <span>
+                            Coupon Discount
+                            {% if order.coupon_code %}
+                                ({{ order.coupon_code }})
+                            {% endif %}
+                        </span>
+
+                        <strong>
+                            - ₹{{ order.coupon_discount|floatformat:2 }}
+                        </strong>
+                    </div>
+                {% endif %}
 
                 <div class="invoice-summary-row">
                     <span>Product Total</span>

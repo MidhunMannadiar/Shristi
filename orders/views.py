@@ -1731,6 +1731,7 @@ def customer_invoice_preview(request, order_id):
     )
 
 
+
 # =========================================
 # CUSTOMER INVOICE PDF DOWNLOAD
 # =========================================
@@ -1834,10 +1835,7 @@ def customer_invoice_pdf(request, order_id):
             ),
         ],
         [
-            Paragraph(
-                " ",
-                normal_style
-            ),
+            Paragraph(" ", normal_style),
             Paragraph(
                 f"<b>Order No:</b> "
                 f"{html_escape(order.order_id)}",
@@ -1845,10 +1843,7 @@ def customer_invoice_pdf(request, order_id):
             ),
         ],
         [
-            Paragraph(
-                " ",
-                normal_style
-            ),
+            Paragraph(" ", normal_style),
             Paragraph(
                 f"<b>Invoice Date:</b> "
                 f"{order.order_date.strftime('%d %b %Y')}",
@@ -2049,10 +2044,32 @@ def customer_invoice_pdf(request, order_id):
             "Original Product Total",
             f"INR {order.original_total:.2f}",
         ],
-        [
-            "Discount",
+    ]
+
+    # Product discount
+    if order.discount_total > 0:
+        summary_data.append([
+            "Product Discount",
             f"- INR {order.discount_total:.2f}",
-        ],
+        ])
+
+    # Coupon discount
+    if order.coupon_discount > 0:
+
+        coupon_label = "Coupon Discount"
+
+        if order.coupon_code:
+            coupon_label += (
+                f" ({html_escape(order.coupon_code)})"
+            )
+
+        summary_data.append([
+            Paragraph(coupon_label, normal_style),
+            f"- INR {order.coupon_discount:.2f}",
+        ])
+
+    # Remaining price details
+    summary_data.extend([
         [
             "Product Total",
             f"INR {order.product_total:.2f}",
@@ -2069,7 +2086,7 @@ def customer_invoice_pdf(request, order_id):
             "Grand Total",
             f"INR {order.grand_total:.2f}",
         ],
-    ]
+    ])
 
     summary_table = Table(
         summary_data,
@@ -2084,6 +2101,12 @@ def customer_invoice_pdf(request, order_id):
                 (1, 0),
                 (1, -1),
                 "RIGHT",
+            ),
+            (
+                "VALIGN",
+                (0, 0),
+                (-1, -1),
+                "MIDDLE",
             ),
             (
                 "TEXTCOLOR",
@@ -2102,6 +2125,12 @@ def customer_invoice_pdf(request, order_id):
                 (0, 0),
                 (-1, -2),
                 9,
+            ),
+            (
+                "TEXTCOLOR",
+                (0, 0),
+                (-1, -2),
+                colors.HexColor("#755B46"),
             ),
             (
                 "LINEABOVE",
@@ -2200,7 +2229,6 @@ def customer_invoice_pdf(request, order_id):
 
     filename = f"Shristi_Invoice_{order.order_id}.pdf"
 
-    # Download the PDF
     response["Content-Disposition"] = (
         f'attachment; filename="{filename}"'
     )
