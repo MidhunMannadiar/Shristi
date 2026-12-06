@@ -1,0 +1,288 @@
+
+{% extends "storefront/base.html" %}
+{% load static %}
+
+{% block title %}My Wallet | Shristi{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'wallet/css/wallet.css' %}">
+{% endblock %}
+
+{% block content %}
+
+<section class="wallet-page">
+
+    <!-- Wallet Heading -->
+    <div class="wallet-heading">
+        <h1>My Wallet</h1>
+        <p>Manage your Shristi wallet and transactions.</p>
+    </div>
+
+    <!-- Wallet Balance -->
+    <div class="wallet-balance-card">
+        <div class="wallet-balance-label">Available Balance</div>
+
+        <div class="wallet-balance">
+            ₹{{ wallet.balance|floatformat:2 }}
+        </div>
+    </div>
+
+    <!-- Add Money Section -->
+    <div class="wallet-topup-card">
+
+        <h2>Add Money</h2>
+        <p>Add money securely to your Shristi Wallet.</p>
+
+        <form
+            id="wallet-topup-form"
+            method="post"
+            data-create-url="{% url 'wallet:create_wallet_topup' %}"
+            data-verify-url="{% url 'wallet:verify_wallet_topup' %}"
+        >
+            {% csrf_token %}
+
+            <div class="wallet-topup-input-group">
+
+                <label for="wallet-topup-amount">
+                    Enter Amount (₹)
+                </label>
+
+                <input
+                    type="number"
+                    id="wallet-topup-amount"
+                    name="amount"
+                    min="1"
+                    max="100000"
+                    step="0.01"
+                    placeholder="Enter amount"
+                    required
+                >
+
+                <small>
+                    Minimum ₹1 · Maximum ₹1,00,000
+                </small>
+
+            </div>
+
+            <button type="submit" id="wallet-topup-button">
+                Add Money
+            </button>
+
+        </form>
+
+        <div
+            id="wallet-topup-message"
+            class="wallet-topup-message"
+            role="status"
+            aria-live="polite"
+        ></div>
+
+    </div>
+
+    <!-- Transaction History -->
+    <h2 class="wallet-transactions-heading">
+        Transaction History
+    </h2>
+
+    <div class="wallet-transaction-list">
+
+        {% for transaction in transactions %}
+
+            <div class="wallet-transaction">
+
+                <div class="wallet-transaction-info">
+
+                    <div class="wallet-transaction-icon">
+
+                        {% if transaction.transaction_type == "CREDIT" %}
+                            <i class="fa-solid fa-plus"></i>
+
+                        {% elif transaction.transaction_type == "REFUND" %}
+                            <i class="fa-solid fa-rotate-left"></i>
+
+                        {% elif transaction.transaction_type == "REVERSAL" %}
+                            <i class="fa-solid fa-arrow-rotate-left"></i>
+
+                        {% else %}
+                            <i class="fa-solid fa-bag-shopping"></i>
+                        {% endif %}
+
+                    </div>
+
+                    <div class="wallet-transaction-details">
+
+                        <div class="wallet-transaction-title">
+                            {{ transaction.get_transaction_type_display }}
+                        </div>
+
+                        {% if transaction.description %}
+                            <div class="wallet-transaction-description">
+                                {{ transaction.description }}
+                            </div>
+                        {% endif %}
+
+                        <div class="wallet-transaction-date">
+                            {{ transaction.created_at|date:"d M Y, h:i A" }}
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <div class="wallet-transaction-amount
+                    {% if transaction.transaction_type == 'DEBIT' %}
+                        wallet-debit
+                    {% else %}
+                        wallet-credit
+                    {% endif %}">
+
+                    {% if transaction.transaction_type == "DEBIT" %}
+                        −
+                    {% else %}
+                        +
+                    {% endif %}
+
+                    ₹{{ transaction.amount|floatformat:2 }}
+
+                </div>
+
+            </div>
+
+        {% empty %}
+
+            <div class="wallet-empty">
+
+                <i class="fa-solid fa-wallet"></i>
+
+                <h3>No Transactions Yet</h3>
+
+                <p>Your wallet transactions will appear here.</p>
+
+            </div>
+
+        {% endfor %}
+
+    </div>
+
+    <!-- Pagination -->
+    {% if page_obj.has_other_pages %}
+
+        <div class="wallet-pagination">
+
+            {% if page_obj.has_previous %}
+
+                <a href="?page={{ page_obj.previous_page_number }}">
+                    <i class="fa-solid fa-chevron-left"></i>
+                    Previous
+                </a>
+
+            {% endif %}
+
+            <span>
+                Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+            </span>
+
+            {% if page_obj.has_next %}
+
+                <a href="?page={{ page_obj.next_page_number }}">
+                    Next
+                    <i class="fa-solid fa-chevron-right"></i>
+                </a>
+
+            {% endif %}
+
+        </div>
+
+    {% endif %}
+
+</section>
+
+
+<!-- =========================================
+     WALLET PAYMENT SUCCESS ANIMATION
+========================================= -->
+
+<div
+    class="wallet-success-overlay"
+    id="wallet-success-overlay"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="wallet-success-title"
+    hidden
+>
+
+    <div class="wallet-success-modal">
+
+        <!-- Animated Checkmark -->
+        <div class="wallet-success-animation">
+
+            <div class="wallet-success-circle">
+
+                <svg
+                    viewBox="0 0 100 100"
+                    class="wallet-success-check"
+                    aria-hidden="true"
+                >
+
+                    <circle
+                        class="wallet-success-ring"
+                        cx="50"
+                        cy="50"
+                        r="45"
+                    />
+
+                    <path
+                        class="wallet-success-tick"
+                        d="M28 51 L43 66 L73 35"
+                    />
+
+                </svg>
+
+            </div>
+
+        </div>
+
+        <!-- Success Details -->
+        <div class="wallet-success-label">
+            PAYMENT SUCCESSFUL
+        </div>
+
+        <div
+            class="wallet-success-amount"
+            id="wallet-success-amount"
+            aria-live="polite"
+        >
+            +₹0.00
+        </div>
+
+        <h2 id="wallet-success-title">
+            Money Added Successfully!
+        </h2>
+
+        <p>
+            Your money has been credited to your Shristi Wallet.
+        </p>
+
+        <!-- Continue Button -->
+        <button
+            type="button"
+            id="wallet-success-button"
+        >
+            Continue to Wallet
+        </button>
+
+    </div>
+
+</div>
+
+{% endblock %}
+
+
+<!-- Razorpay and Wallet JavaScript -->
+{% block extra_js %}
+
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+
+<script src="{% static 'wallet/js/wallet.js' %}"></script>
+
+{% endblock %}
