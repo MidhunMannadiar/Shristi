@@ -1,4 +1,3 @@
-
 {% extends "storefront/base.html" %}
 
 {% block title %}Confirm Order | Shristi{% endblock %}
@@ -13,7 +12,6 @@
     }
 
     /* Checkout progress */
-
     .checkout-progress {
         display: flex;
         align-items: center;
@@ -71,7 +69,6 @@
     }
 
     /* Cancel checkout */
-
     .cancel-checkout-link {
         display: inline-block;
         margin-top: 12px;
@@ -86,7 +83,6 @@
     }
 
     /* Heading */
-
     .confirm-heading {
         margin-bottom: 35px;
     }
@@ -104,7 +100,6 @@
     }
 
     /* Cards */
-
     .confirm-card {
         border: 1px solid #E5DED5;
         padding: 25px;
@@ -134,7 +129,6 @@
     }
 
     /* Product */
-
     .confirm-product {
         display: flex;
         align-items: center;
@@ -189,7 +183,6 @@
     }
 
     /* Order summary */
-
     .confirm-summary-row {
         display: flex;
         justify-content: space-between;
@@ -215,7 +208,6 @@
     }
 
     /* Coupon discount */
-
     .coupon-discount-row {
         color: #3F7948;
         font-weight: 500;
@@ -248,7 +240,6 @@
     }
 
     /* Estimated arrival */
-
     .estimated-arrival-content {
         display: flex;
         align-items: flex-start;
@@ -285,7 +276,6 @@
     }
 
     /* Actions */
-
     .confirm-actions {
         display: flex;
         justify-content: space-between;
@@ -306,7 +296,6 @@
     }
 
     /* Place order button */
-
     .place-order-button {
         position: relative;
         min-width: 190px;
@@ -369,7 +358,6 @@
     }
 
     /* Processing overlay */
-
     .order-processing-overlay {
         position: fixed;
         inset: 0;
@@ -454,7 +442,6 @@
     }
 
     /* Animations */
-
     @keyframes place-order-spin {
         to {
             transform: rotate(360deg);
@@ -474,8 +461,8 @@
     }
 
     /* Mobile */
-
     @media (max-width: 600px) {
+
         .confirm-order-page {
             margin: 35px auto;
             padding: 0 16px;
@@ -560,8 +547,8 @@
     }
 
     /* Accessibility */
-
     @media (prefers-reduced-motion: reduce) {
+
         .place-order-spinner,
         .processing-spinner,
         .order-processing-card {
@@ -700,13 +687,26 @@
             <strong>{{ payment_method_label }}</strong>
         </p>
 
-        <p>
-            You will pay when your order is delivered.
-        </p>
+        {% if payment_method == 'razorpay' %}
+
+            <p>
+                Complete your payment securely through Razorpay.
+                Your order will be confirmed after successful payment verification.
+            </p>
+
+        {% else %}
+
+            <p>
+                You will pay when your order is delivered.
+            </p>
+
+        {% endif %}
 
         <a href="{% url 'checkout:payment' %}"
            class="confirm-card-link">
+
             Change Payment
+
         </a>
 
     </section>
@@ -737,7 +737,9 @@
 
         <a href="{% url 'checkout:address' %}"
            class="confirm-card-link">
+
             Change Address
+
         </a>
 
     </section>
@@ -776,22 +778,39 @@
         <h3>ORDER SUMMARY</h3>
 
         <div class="confirm-summary-row">
+
             <span>Original Product Total</span>
-            <span>₹{{ original_total|floatformat:2 }}</span>
+
+            <span>
+                ₹{{ original_total|floatformat:2 }}
+            </span>
+
         </div>
 
         <div class="confirm-summary-row">
+
             <span>Product Discount</span>
-            <span>- ₹{{ discount_total|floatformat:2 }}</span>
+
+            <span>
+                - ₹{{ discount_total|floatformat:2 }}
+            </span>
+
         </div>
 
         <div class="confirm-summary-row">
+
             <span>Product Total</span>
-            <span>₹{{ product_total|floatformat:2 }}</span>
+
+            <span>
+                ₹{{ product_total|floatformat:2 }}
+            </span>
+
         </div>
 
         <div class="confirm-summary-row">
+
             <span>Shipping</span>
+
             <span>
                 {% if shipping_charge == 0 %}
                     FREE
@@ -799,6 +818,7 @@
                     ₹{{ shipping_charge|floatformat:2 }}
                 {% endif %}
             </span>
+
         </div>
 
         {% if coupon_applied %}
@@ -819,8 +839,13 @@
         {% endif %}
 
         <div class="confirm-summary-row total">
+
             <span>Grand Total</span>
-            <span>₹{{ grand_total|floatformat:2 }}</span>
+
+            <span>
+                ₹{{ grand_total|floatformat:2 }}
+            </span>
+
         </div>
 
         {% if coupon_applied %}
@@ -830,15 +855,19 @@
                 <i class="fa-solid fa-check-circle"></i>
 
                 <div>
+
                     Coupon
                     <strong>{{ coupon_code }}</strong>
                     applied successfully.
 
                     You saved
+
                     <strong>
                         ₹{{ coupon_discount|floatformat:2 }}
                     </strong>
+
                     on this order!
+
                 </div>
 
             </div>
@@ -848,8 +877,11 @@
         {% if shipping_charge == 0 %}
 
             <p class="free-shipping-note">
+
                 <i class="fa-solid fa-check-circle"></i>
+
                 Your order qualifies for free shipping.
+
             </p>
 
         {% else %}
@@ -884,13 +916,31 @@
                 id="place-order-button">
 
             <span class="place-order-button-text">
-                Place Order
-                <i class="fa-solid fa-arrow-right"></i>
+
+                {% if payment_method == 'razorpay' %}
+
+                    Proceed to Payment
+                    <i class="fa-solid fa-lock"></i>
+
+                {% else %}
+
+                    Place Order
+                    <i class="fa-solid fa-arrow-right"></i>
+
+                {% endif %}
+
             </span>
 
             <span class="place-order-button-loading">
+
                 <span class="place-order-spinner"></span>
-                Placing Order...
+
+                {% if payment_method == 'razorpay' %}
+                    Starting Payment...
+                {% else %}
+                    Placing Order...
+                {% endif %}
+
             </span>
 
         </button>
@@ -905,7 +955,7 @@
      id="order-processing-overlay"
      role="status"
      aria-live="polite"
-     aria-label="Your order is being placed">
+     aria-label="Your order is being processed">
 
     <div class="order-processing-card">
 
@@ -919,12 +969,25 @@
 
         </div>
 
-        <h2>Placing your order</h2>
+        {% if payment_method == 'razorpay' %}
 
-        <p>
-            Please wait while we confirm your order.
-            Your Shristi order is being prepared.
-        </p>
+            <h2>Preparing Payment</h2>
+
+            <p>
+                Please wait while we securely prepare your payment.
+                Do not refresh or close this page.
+            </p>
+
+        {% else %}
+
+            <h2>Placing your order</h2>
+
+            <p>
+                Please wait while we confirm your order.
+                Your Shristi order is being prepared.
+            </p>
+
+        {% endif %}
 
         <div class="processing-secure-note">
 
@@ -939,49 +1002,206 @@
 </div>
 
 
-<!-- PLACE ORDER ANIMATION -->
+<!-- RAZORPAY CONFIGURATION -->
+<!-- RAZORPAY CONFIGURATION -->
+<div
+    id="razorpay-config"
+    data-payment-method="{{ payment_method|default:'' }}"
+    data-razorpay-ready="{{ open_razorpay_checkout|yesno:'true,false' }}"
+    data-key-id="{{ razorpay_key_id|default:'' }}"
+    data-order-id="{{ razorpay_order_id|default:'' }}"
+    data-checkout-config-id="{{ razorpay_checkout_config_id|default:'' }}"
+    data-amount="{{ razorpay_amount|default:'' }}"
+    data-currency="{{ razorpay_currency|default:'INR' }}"
+    data-verify-url="{{ razorpay_verify_url|default:'' }}"
+    hidden>
+</div>
+
+
+<!-- Load Razorpay Checkout.js once -->
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+
+<!-- PLACE ORDER AND RAZORPAY SCRIPT -->
+
 <script>
-    (function () {
-        const form = document.getElementById(
-            "place-order-form"
-        );
+(function () {
+    "use strict";
 
-        const button = document.getElementById(
-            "place-order-button"
-        );
+    const form = document.getElementById("place-order-form");
+    const button = document.getElementById("place-order-button");
+    const overlay = document.getElementById("order-processing-overlay");
+    const config = document.getElementById("razorpay-config");
 
-        const overlay = document.getElementById(
-            "order-processing-overlay"
-        );
+    if (!form || !button || !overlay) return;
 
-        if (!form || !button || !overlay) {
+    // Razorpay configuration
+    const paymentMethod = config?.dataset.paymentMethod || "";
+    const razorpayReady = config?.dataset.razorpayReady === "true";
+
+    const keyId = config?.dataset.keyId || "";
+    const orderId = config?.dataset.orderId || "";
+    const amount = Number(config?.dataset.amount || 0);
+    const currency = config?.dataset.currency || "INR";
+    const verifyUrl = config?.dataset.verifyUrl || "";
+
+    const csrfToken = form.querySelector(
+        '[name="csrfmiddlewaretoken"]'
+    )?.value || "";
+
+    let submitting = false;
+
+    // Show processing overlay
+    function showProcessing() {
+        button.disabled = true;
+        button.classList.add("is-loading");
+        overlay.classList.add("show");
+        document.body.style.overflow = "hidden";
+    }
+
+    // Hide processing overlay
+    function hideProcessing() {
+        button.disabled = false;
+        button.classList.remove("is-loading");
+        overlay.classList.remove("show");
+        document.body.style.overflow = "";
+        submitting = false;
+    }
+
+    // Normal checkout form submission
+    form.addEventListener("submit", function (event) {
+        if (submitting) {
+            event.preventDefault();
             return;
         }
 
-        let orderSubmitting = false;
+        submitting = true;
+        showProcessing();
+    });
 
-        form.addEventListener("submit", function (event) {
+    // Continue only for Razorpay payments
+    if (paymentMethod !== "razorpay" || !razorpayReady) {
+        return;
+    }
 
-            // Prevent accidental duplicate submissions.
-            if (orderSubmitting) {
-                event.preventDefault();
-                return;
+    // Validate configuration
+    if (
+        !keyId ||
+        !orderId ||
+        !verifyUrl ||
+        !csrfToken ||
+        !Number.isSafeInteger(amount) ||
+        amount <= 0
+    ) {
+        hideProcessing();
+        alert("Payment configuration is incomplete. Please try again.");
+        console.error("Invalid Razorpay configuration.");
+        return;
+    }
+
+    // Check Razorpay Checkout library
+    if (typeof window.Razorpay === "undefined") {
+        hideProcessing();
+        alert("Unable to load Razorpay. Please refresh and try again.");
+        return;
+    }
+
+    // Razorpay Standard Checkout options
+    const options = {
+        key: keyId,
+        amount: amount,
+        currency: currency,
+        name: "Shristi",
+        description: "Payment for your Shristi order",
+        order_id: orderId,
+
+        // Payment success
+        handler: async function (response) {
+
+            showProcessing();
+
+            try {
+                const result = await fetch(verifyUrl, {
+                    method: "POST",
+                    credentials: "same-origin",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Accept": "application/json",
+                        "X-CSRFToken": csrfToken
+                    },
+                    body: JSON.stringify({
+                        razorpay_payment_id: response.razorpay_payment_id,
+                        razorpay_order_id: response.razorpay_order_id,
+                        razorpay_signature: response.razorpay_signature
+                    })
+                });
+
+                const data = await result.json();
+
+                if (!result.ok || !data.success || !data.redirect_url) {
+                    throw new Error(
+                        data.message || "Payment verification failed."
+                    );
+                }
+
+                // Redirect after successful verification
+                window.location.replace(data.redirect_url);
+
+            } catch (error) {
+                console.error("Payment verification error:", error);
+
+                hideProcessing();
+
+                alert(
+                    error.message ||
+                    "Unable to verify payment. If money was deducted, contact support before trying again."
+                );
             }
+        },
 
-            orderSubmitting = true;
+        // Payment modal closed
+        modal: {
+            ondismiss: function () {
+                hideProcessing();
+            }
+        },
 
-            // Update the button.
-            button.disabled = true;
-            button.classList.add("is-loading");
+        // Shristi theme
+        theme: {
+            color: "#49382C"
+        }
+    };
 
-            // Show the processing animation.
-            overlay.classList.add("show");
+    try {
 
-            // Prevent scrolling behind the overlay.
-            document.body.style.overflow = "hidden";
+        const razorpay = new window.Razorpay(options);
 
+        // Payment failure
+        razorpay.on("payment.failed", function (response) {
+
+            hideProcessing();
+
+            console.error("Razorpay payment failed:", response.error);
+
+            alert(
+                response.error?.description ||
+                "Payment failed. Please try another payment method."
+            );
         });
-    })();
-</script>
 
+        // Open Razorpay Checkout
+        hideProcessing();
+        submitting = true;
+        razorpay.open();
+
+    } catch (error) {
+
+        console.error("Razorpay Checkout Error:", error);
+
+        hideProcessing();
+
+        alert("Unable to open Razorpay Checkout. Please try again.");
+    }
+
+})();
+</script>
 {% endblock %}

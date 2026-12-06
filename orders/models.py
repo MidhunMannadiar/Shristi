@@ -20,6 +20,8 @@ class Order(models.Model):
 
     class PaymentMethod(models.TextChoices):
         CASH_ON_DELIVERY = "cash_on_delivery", "Cash on Delivery"
+        RAZORPAY = "razorpay", "Online Payment (Razorpay)"
+        
 
     class PaymentStatus(models.TextChoices):
         PENDING = "pending", "Pending"
@@ -27,6 +29,25 @@ class Order(models.Model):
         FAILED = "failed", "Failed"
         REFUND_PENDING = "refund_pending", "Refund Pending"
         REFUNDED = "refunded", "Refunded"
+
+    razorpay_order_id = models.CharField(
+        max_length=100,
+        blank=True,
+        null=True,
+        unique=True
+    )
+
+    razorpay_payment_id = models.CharField(
+        max_length=100,
+        blank=True,
+        null=True
+    )
+
+    razorpay_signature = models.CharField(
+        max_length=255,
+        blank=True,
+        null=True
+    )
 
     order_id = models.CharField(
         max_length=20,

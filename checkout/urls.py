@@ -71,4 +71,10 @@ urlpatterns = [
         views.cancel_checkout,
         name="cancel"
     ),
+
+    path(
+    "razorpay/verify/",
+    views.razorpay_verify_payment,
+    name="razorpay_verify"
+    ),
 ]

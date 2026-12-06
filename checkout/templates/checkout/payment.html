@@ -1,4 +1,3 @@
-
 {% extends "storefront/base.html" %}
 
 {% block title %}Payment | Shristi{% endblock %}
@@ -429,57 +428,83 @@
 
         <a href="{% url 'checkout:address' %}"
            class="progress-step completed progress-step-link">
+
             <span class="step-number">
                 <i class="fa-solid fa-check"></i>
             </span>
+
             <span>Address</span>
+
         </a>
 
         <span class="progress-line completed"></span>
 
         <div class="progress-step active">
+
             <span class="step-number">2</span>
+
             <span>Payment</span>
+
         </div>
 
         <span class="progress-line"></span>
 
-        {% if selected_payment_method == 'cash_on_delivery' %}
+        {% if selected_payment_method == 'cash_on_delivery' or selected_payment_method == 'razorpay' %}
+
             <a href="{% url 'checkout:confirm' %}"
                class="progress-step progress-step-link">
+
                 <span class="step-number">3</span>
+
                 <span>Confirm Order</span>
+
             </a>
+
         {% else %}
+
             <div class="progress-step progress-step-disabled">
+
                 <span class="step-number">3</span>
+
                 <span>Confirm Order</span>
+
             </div>
+
         {% endif %}
 
     </nav>
+
 
     <!-- PAGE HEADING -->
     <div class="payment-heading">
 
         <h1>Payment</h1>
 
-        <p>Select your preferred payment method to continue.</p>
+        <p>
+            Choose secure online payment through Razorpay
+            or pay when your order is delivered.
+        </p>
 
         <a href="{% url 'checkout:cancel' %}"
            class="cancel-checkout-link">
+
             <i class="fa-solid fa-xmark"></i>
             Cancel Checkout
+
         </a>
 
     </div>
+
 
     <!-- DELIVERY ADDRESS -->
     <section class="payment-address-card">
 
         <h3>DELIVERY ADDRESS</h3>
 
-        <p><strong>{{ selected_address.full_name }}</strong></p>
+        <p>
+            <strong>{{ selected_address.full_name }}</strong>
+        </p>
+
         <p>{{ selected_address.address_line }}</p>
 
         {% if selected_address.landmark %}
@@ -499,6 +524,7 @@
         </a>
 
     </section>
+
 
     <!-- ORDER SUMMARY -->
     <section class="payment-summary">
@@ -532,10 +558,12 @@
         </div>
 
         {% if coupon_applied %}
+
             <div class="summary-row">
                 <span>Coupon Discount ({{ coupon_code }})</span>
                 <span>- ₹{{ coupon_discount|floatformat:2 }}</span>
             </div>
+
         {% endif %}
 
         <div class="summary-row total">
@@ -544,17 +572,22 @@
         </div>
 
         {% if shipping_charge == 0 %}
+
             <p class="free-shipping-note">
                 <i class="fa-solid fa-check-circle"></i>
                 Congratulations! Your order qualifies for free shipping.
             </p>
+
         {% else %}
+
             <p class="free-shipping-note">
                 Free shipping is available on orders of ₹499 or more.
             </p>
+
         {% endif %}
 
     </section>
+
 
     <!-- PAYMENT FORM -->
     <form method="POST"
@@ -571,56 +604,38 @@
                 Select an available payment method.
             </p>
 
-            <label class="payment-option disabled">
+
+            <!-- RAZORPAY -->
+            <label class="payment-option
+                {% if selected_payment_method == 'razorpay' %}selected{% endif %}">
+
                 <input type="radio"
                        name="payment_method"
-                       value="upi"
-                       disabled>
+                       value="razorpay"
+                       required
+                       {% if selected_payment_method == 'razorpay' %}checked{% endif %}>
 
                 <span class="payment-option-content">
-                    <span class="payment-option-title">UPI</span>
-                    <span class="payment-option-description">
-                        Google Pay, PhonePe, Paytm and other UPI apps
-                    </span>
-                </span>
 
-                <span class="payment-status">Coming Soon</span>
-            </label>
-
-            <label class="payment-option disabled">
-                <input type="radio"
-                       name="payment_method"
-                       value="card"
-                       disabled>
-
-                <span class="payment-option-content">
                     <span class="payment-option-title">
-                        Credit / Debit Card
+                        Pay Online
                     </span>
+
                     <span class="payment-option-description">
-                        Visa, Mastercard and other supported cards
+                        Secure payment using UPI, Credit / Debit Cards,
+                        Net Banking and other supported methods
                     </span>
+
                 </span>
 
-                <span class="payment-status">Coming Soon</span>
-            </label>
-
-            <label class="payment-option disabled">
-                <input type="radio"
-                       name="payment_method"
-                       value="net_banking"
-                       disabled>
-
-                <span class="payment-option-content">
-                    <span class="payment-option-title">Net Banking</span>
-                    <span class="payment-option-description">
-                        Pay directly through your bank
-                    </span>
+                <span class="payment-status available">
+                    Available
                 </span>
 
-                <span class="payment-status">Coming Soon</span>
             </label>
 
+
+            <!-- CASH ON DELIVERY -->
             <label class="payment-option
                 {% if selected_payment_method == 'cash_on_delivery' %}selected{% endif %}">
 
@@ -631,22 +646,81 @@
                        {% if selected_payment_method == 'cash_on_delivery' %}checked{% endif %}>
 
                 <span class="payment-option-content">
+
                     <span class="payment-option-title">
                         Cash on Delivery
                     </span>
+
                     <span class="payment-option-description">
                         Pay when your order is delivered to your address
                     </span>
+
                 </span>
 
                 <span class="payment-status available">
                     Available
                 </span>
+
+            </label>
+
+
+            <!-- UPI DIRECT - COMING SOON -->
+            <label class="payment-option disabled">
+
+                <input type="radio"
+                       name="payment_method"
+                       value="upi"
+                       disabled>
+
+                <span class="payment-option-content">
+
+                    <span class="payment-option-title">
+                        Direct UPI
+                    </span>
+
+                    <span class="payment-option-description">
+                        Direct UPI payment option
+                    </span>
+
+                </span>
+
+                <span class="payment-status">
+                    Coming Soon
+                </span>
+
+            </label>
+
+
+            <!-- CARD DIRECT - COMING SOON -->
+            <label class="payment-option disabled">
+
+                <input type="radio"
+                       name="payment_method"
+                       value="card"
+                       disabled>
+
+                <span class="payment-option-content">
+
+                    <span class="payment-option-title">
+                        Direct Card Payment
+                    </span>
+
+                    <span class="payment-option-description">
+                        Direct card payment option
+                    </span>
+
+                </span>
+
+                <span class="payment-status">
+                    Coming Soon
+                </span>
+
             </label>
 
         </section>
 
     </form>
+
 
     <!-- COUPON SECTION -->
     <section class="payment-summary coupon-section">
@@ -683,7 +757,9 @@
 
                 <button type="submit"
                         class="coupon-remove-button">
+
                     Remove Coupon
+
                 </button>
 
             </form>
@@ -712,7 +788,9 @@
 
                     <button type="submit"
                             class="payment-continue-button">
+
                         Apply Coupon
+
                     </button>
 
                 </div>
@@ -723,13 +801,16 @@
 
     </section>
 
+
     <!-- ACTIONS -->
     <div class="payment-actions">
 
         <a href="{% url 'checkout:address' %}"
            class="payment-back-link">
+
             <i class="fa-solid fa-arrow-left"></i>
             Back to Address
+
         </a>
 
         <button type="submit"
