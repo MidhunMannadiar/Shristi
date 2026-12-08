@@ -28,6 +28,7 @@ urlpatterns = [
     path("wishlist/", include("wishlist.urls")),
     path("checkout/", include("checkout.urls")),
     path("admin/orders/", include("orders.urls")),
+    path("admin/sales-reports/", include("sales_reports.urls")),
     path("orders/",include("orders.customer_urls")),
     path("", include("coupons.urls")),
     path("wallet/", include("wallet.urls")),

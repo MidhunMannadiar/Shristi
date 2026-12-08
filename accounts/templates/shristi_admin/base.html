@@ -86,6 +86,11 @@
         </span>
     {% endif %}
 </a>
+                <a href="{% url 'sales_reports:sales_report' %}"
+   class="nav-link {% if request.resolver_match.namespace == 'sales_reports' %}active{% endif %}">
+
+    <span class="nav-link-text">Sales Reports</span>
+</a>
 
                 <a href="{% url 'accounts:customer_list' %}"
                    class="nav-link {% if request.resolver_match.url_name == 'customer_list' %}active{% endif %}">

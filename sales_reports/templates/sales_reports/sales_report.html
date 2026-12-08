@@ -1,0 +1,439 @@
+
+{% extends "shristi_admin/base.html" %}
+{% load static %}
+
+{% block title %}Sales Reports | Shristi Admin{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'sales_reports/css/sales_report.css' %}">
+{% endblock %}
+
+{% block content %}
+
+<main class="sales-report-page">
+
+    <!-- PAGE HEADER -->
+
+    <div class="sales-report-header">
+        <div>
+            <h1>Sales Reports</h1>
+            <p>Monitor sales performance, discounts and revenue.</p>
+        </div>
+    </div>
+
+
+    <!-- MESSAGES -->
+
+    {% if messages %}
+        <div class="sales-report-messages">
+            {% for message in messages %}
+                <div class="sales-report-message {{ message.tags }}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+
+    <!-- DATE FILTERS -->
+
+    <section class="sales-filter-card">
+
+        <div class="sales-section-heading">
+            <h2>Report Filters</h2>
+            <span>All dates are in Indian Standard Time (IST)</span>
+        </div>
+
+        <form method="GET"
+              action="{% url 'sales_reports:sales_report' %}"
+              id="salesReportFilterForm">
+
+            <div class="sales-filter-grid">
+
+                <div class="sales-filter-field">
+                    <label for="period">Report Period</label>
+
+                    <select name="period" id="period">
+                        <option value="daily" {% if period == "daily" %}selected{% endif %}>Daily</option>
+                        <option value="weekly" {% if period == "weekly" %}selected{% endif %}>Weekly</option>
+                        <option value="monthly" {% if period == "monthly" %}selected{% endif %}>Monthly</option>
+                        <option value="yearly" {% if period == "yearly" %}selected{% endif %}>Yearly</option>
+                        <option value="custom" {% if period == "custom" %}selected{% endif %}>Custom Date Range</option>
+                    </select>
+                </div>
+
+                <div class="sales-filter-field custom-date-field">
+                    <label for="start_date">Start Date</label>
+                    <input type="date"
+                           name="start_date"
+                           id="start_date"
+                           value="{{ start_date }}">
+                </div>
+
+                <div class="sales-filter-field custom-date-field">
+                    <label for="end_date">End Date</label>
+                    <input type="date"
+                           name="end_date"
+                           id="end_date"
+                           value="{{ end_date }}">
+                </div>
+
+                <div class="sales-filter-action">
+                    <button type="submit" class="sales-filter-button">
+                        Apply Filters
+                    </button>
+                </div>
+
+            </div>
+        </form>
+
+        <div class="sales-selected-period">
+            <span>Showing report for:</span>
+            <strong>
+                {{ report.start_date|date:"d M Y" }} –
+                {{ report.end_date|date:"d M Y" }}
+            </strong>
+        </div>
+
+    </section>
+
+
+    <!-- SALES SUMMARY -->
+
+    <section class="sales-summary-section">
+
+        <div class="sales-section-heading">
+            <h2>Sales Overview</h2>
+            <span>Based on successfully paid orders</span>
+        </div>
+
+        <div class="sales-summary-grid">
+
+            <article class="sales-summary-card">
+                <span class="summary-label">Total Orders</span>
+                <strong>{{ report.order_count }}</strong>
+                <span class="summary-description">Successful paid orders</span>
+            </article>
+
+            <article class="sales-summary-card">
+                <span class="summary-label">Units Sold</span>
+                <strong>{{ report.units_sold }}</strong>
+                <span class="summary-description">Total product quantities</span>
+            </article>
+
+            <article class="sales-summary-card">
+                <span class="summary-label">Original Amount</span>
+                <strong>₹{{ report.original_amount|floatformat:2 }}</strong>
+                <span class="summary-description">Before discounts</span>
+            </article>
+
+            <article class="sales-summary-card">
+                <span class="summary-label">Total Discounts</span>
+                <strong>₹{{ report.total_discount|floatformat:2 }}</strong>
+                <span class="summary-description">All discount deductions</span>
+            </article>
+
+            <article class="sales-summary-card sales-highlight-card">
+                <span class="summary-label">Final Sales Amount</span>
+                <strong>₹{{ report.sales_amount|floatformat:2 }}</strong>
+                <span class="summary-description">Paid order totals</span>
+            </article>
+
+        </div>
+
+    </section>
+
+
+    <!-- SALES AND DISCOUNT BREAKDOWN -->
+
+    <section class="sales-breakdown-card">
+
+        <div class="sales-section-heading">
+            <h2>Sales & Discount Breakdown</h2>
+        </div>
+
+        <div class="sales-breakdown-grid">
+
+            <div class="sales-breakdown-item">
+                <span>Original Order Amount</span>
+                <strong>₹{{ report.original_amount|floatformat:2 }}</strong>
+            </div>
+
+            <div class="sales-breakdown-item">
+                <span>Coupon Deductions</span>
+                <strong>₹{{ report.coupon_discount|floatformat:2 }}</strong>
+            </div>
+
+            <div class="sales-breakdown-item">
+                <span>Other Discounts</span>
+                <strong>₹{{ report.other_discount|floatformat:2 }}</strong>
+            </div>
+
+            <div class="sales-breakdown-item">
+                <span>Total Discounts</span>
+                <strong>₹{{ report.total_discount|floatformat:2 }}</strong>
+            </div>
+
+            <div class="sales-breakdown-item">
+                <span>Product Total</span>
+                <strong>₹{{ report.product_total|floatformat:2 }}</strong>
+            </div>
+
+            <div class="sales-breakdown-item">
+                <span>Shipping Charges</span>
+                <strong>₹{{ report.shipping_total|floatformat:2 }}</strong>
+            </div>
+
+            <div class="sales-breakdown-item">
+                <span>Wallet Amount Used</span>
+                <strong>₹{{ report.wallet_used|floatformat:2 }}</strong>
+            </div>
+
+            <div class="sales-breakdown-item sales-final-breakdown">
+                <span>Final Sales Amount</span>
+                <strong>₹{{ report.sales_amount|floatformat:2 }}</strong>
+            </div>
+
+        </div>
+
+    </section>
+
+
+    <!-- SALES AND ORDER TRENDS -->
+
+    <section class="sales-charts-section">
+
+        <div class="sales-section-heading">
+            <div>
+                <h2>Sales & Order Trends</h2>
+                <p>Visual breakdown of the selected report period.</p>
+            </div>
+        </div>
+
+        <div class="sales-charts-grid">
+
+            <!-- SALES REVENUE CHART -->
+
+            <article class="sales-chart-card">
+
+                <div class="sales-chart-header">
+                    <div>
+                        <h3>Sales Revenue</h3>
+                        <p>Total paid sales amount over time</p>
+                    </div>
+
+                    <span class="sales-chart-indicator">
+                        <span class="sales-chart-dot revenue-dot"></span>
+                        Revenue
+                    </span>
+                </div>
+
+                <div class="sales-chart-container">
+
+                    <canvas id="salesRevenueChart"></canvas>
+
+                    <div class="sales-chart-empty"
+                         id="revenueChartEmpty"
+                         {% if report.order_count %}style="display:none;"{% endif %}>
+                        <span>No sales data available for this period.</span>
+                    </div>
+
+                </div>
+
+            </article>
+
+
+            <!-- ORDER COUNT CHART -->
+
+            <article class="sales-chart-card">
+
+                <div class="sales-chart-header">
+                    <div>
+                        <h3>Paid Orders</h3>
+                        <p>Number of successful orders over time</p>
+                    </div>
+
+                    <span class="sales-chart-indicator">
+                        <span class="sales-chart-dot orders-dot"></span>
+                        Orders
+                    </span>
+                </div>
+
+                <div class="sales-chart-container">
+
+                    <canvas id="salesOrdersChart"></canvas>
+
+                    <div class="sales-chart-empty"
+                         id="ordersChartEmpty"
+                         {% if report.order_count %}style="display:none;"{% endif %}>
+                        <span>No order data available for this period.</span>
+                    </div>
+
+                </div>
+
+            </article>
+
+        </div>
+
+    </section>
+
+
+    <!-- DOWNLOAD REPORTS -->
+
+    <section class="sales-download-card">
+
+        <div>
+            <h2>Download Reports</h2>
+            <p>Export the currently selected report period.</p>
+        </div>
+
+        <div class="sales-download-actions">
+
+            <a href="{% url 'sales_reports:download_excel' %}"
+               class="sales-download-button excel-download"
+               data-export="excel">
+                <span>↓</span>
+                Download Excel
+            </a>
+
+            <a href="{% url 'sales_reports:download_pdf' %}"
+               class="sales-download-button pdf-download"
+               data-export="pdf">
+                <span>↓</span>
+                Download PDF
+            </a>
+
+        </div>
+
+    </section>
+
+
+    <!-- ORDER DETAILS -->
+
+    <section class="sales-orders-card">
+
+        <div class="sales-section-heading">
+
+            <div>
+                <h2>Sales Order Details</h2>
+                <p>Individual orders included in this report.</p>
+            </div>
+
+            <span class="sales-order-count">
+                {{ report.order_count }} Orders
+            </span>
+
+        </div>
+
+        <div class="sales-table-wrapper">
+
+            <table class="sales-orders-table">
+
+                <thead>
+                    <tr>
+                        <th>Order ID</th>
+                        <th>Date</th>
+                        <th>Customer</th>
+                        <th>Coupon</th>
+                        <th>Original Amount</th>
+                        <th>Discount</th>
+                        <th>Final Amount</th>
+                        <th>Payment</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for item in report.orders %}
+
+                        <tr>
+
+                            <td class="sales-order-id">
+                                {{ item.order_id }}
+                            </td>
+
+                            <td>
+                                {{ item.date|date:"d M Y, h:i A" }}
+                            </td>
+
+                            <td>{{ item.customer }}</td>
+
+                            <td>
+                                {% if item.coupon_code != "-" %}
+                                    <span class="sales-coupon-tag">
+                                        {{ item.coupon_code }}
+                                    </span>
+                                {% else %}
+                                    -
+                                {% endif %}
+                            </td>
+
+                            <td>
+                                ₹{{ item.original_amount|floatformat:2 }}
+                            </td>
+
+                            <td class="sales-discount-value">
+                                -₹{{ item.total_discount|floatformat:2 }}
+                            </td>
+
+                            <td class="sales-final-value">
+                                ₹{{ item.grand_total|floatformat:2 }}
+                            </td>
+
+                            <td>
+                                {{ item.payment_method|title }}
+                            </td>
+
+                        </tr>
+
+                    {% empty %}
+
+                        <tr>
+                            <td colspan="8" class="sales-empty-state">
+                                <div>
+                                    <strong>No sales found</strong>
+                                    <p>
+                                        There are no successfully paid orders
+                                        in this period.
+                                    </p>
+                                </div>
+                            </td>
+                        </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </section>
+
+
+    <!-- REPORT NOTE -->
+
+    <div class="sales-report-note">
+        <strong>Note:</strong>
+        Cancelled, returned, refunded and refund-pending orders are excluded.
+        COD orders are included only after successful payment confirmation.
+        Wallet payments are included in sales totals and are not treated as discounts.
+    </div>
+
+</main>
+
+
+<!-- CHART DATA FROM DJANGO -->
+
+{{ report.charts|json_script:"sales-chart-data" }}
+
+{% endblock %}
+
+
+{% block extra_js %}
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+
+<script src="{% static 'sales_reports/js/sales_report.js' %}" defer></script>
+
+{% endblock %}

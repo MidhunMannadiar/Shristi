@@ -283,9 +283,9 @@
                         <!-- COMPLETE WALLET REFUND -->
 
                         <form
-                            method="POST"
-                            onsubmit="return confirm('This will credit ₹{{ order.grand_total|floatformat:2 }} to the customer\\'s Shristi Wallet. Do you want to continue?');"
-                        >
+    method="POST"
+    onsubmit="return confirmRefund(this);"
+>
 
                             {% csrf_token %}
 
@@ -719,4 +719,15 @@
 
 </section>
 
+{% endblock %}
+{% block content %}
+<script>
+    function confirmRefund(form) {
+        const amount = "{{ order.grand_total|floatformat:2 }}";
+
+        return confirm(
+            `This will credit ₹${amount} to the customer's Shristi Wallet. Do you want to continue?`
+        );
+    }
+</script>
 {% endblock %}
