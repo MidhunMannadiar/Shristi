@@ -1,123 +1,878 @@
 
 {% extends "shristi_admin/base.html" %}
+{% load static %}
 
 {% block title %}Dashboard | Shristi Admin{% endblock %}
 
 {% block content %}
 
-<!-- Page Heading -->
-<section class="page-heading">
+<!-- DASHBOARD HEADING -->
+
+<div class="page-heading dashboard-heading">
     <div>
         <h1>Dashboard Overview</h1>
-        <p>Welcome back! Here's what's happening with your store.</p>
+        <p>Welcome back! Here's what's happening with Shristi.</p>
     </div>
 
     <div class="dashboard-date">
         {{ now|date:"d M Y" }}
     </div>
-</section>
+</div>
 
 
-<!-- Statistics Cards -->
-<section class="stats-grid">
+<!-- OVERVIEW STATISTICS -->
+
+<section class="stats-grid dashboard-stats-grid">
 
     <div class="stat-card">
         <div class="stat-card-top">
             <span>Total Revenue</span>
-            <span class="stat-icon">₹</span>
+            <div class="stat-icon">₹</div>
         </div>
 
-        <h2>₹0.00</h2>
-        <p>Revenue overview</p>
+        <h2>₹{{ total_revenue|floatformat:2 }}</h2>
+        <p>All-time paid sales</p>
     </div>
-
-
-<div class="stat-card">
-    <div class="stat-card-top">
-        <span>Total Orders</span>
-        <span class="stat-icon">▣</span>
-    </div>
-
-    <h2>{{ total_orders }}</h2>
-    <p>Orders received</p>
-</div>
-    
-<div class="stat-card">
-    <div class="stat-card-top">
-        <span><a href="{% url 'products:product_list' %}">Total Products</a></span>
-        <span class="stat-icon">▦</span>
-    </div>
-
-    <h2>{{ total_products }}</h2>
-    <p>Products in your catalog</p>
-</div>
-
-<!-- <div class="stat-card">
-    <div class="stat-card-top">
-        <span>Total Categories</span>
-        <span class="stat-icon">▤</span>
-    </div>
-
-    <h2>{{ total_categories }}</h2>
-    <p>Categories in your catalog</p>
-</div> -->
 
     <div class="stat-card">
         <div class="stat-card-top">
-            
-            <span><a href="{% url 'accounts:customer_list' %}">Total Customers</a></span>
-            <span class="stat-icon">♙</span>
+            <span>Total Orders</span>
+            <div class="stat-icon">▤</div>
+        </div>
+
+        <h2>{{ total_orders }}</h2>
+        <p>All orders received</p>
+    </div>
+
+    <a href="{% url 'products:product_list' %}" class="stat-card stat-card-link">
+        <div class="stat-card-top">
+            <span>Total Products</span>
+            <div class="stat-icon">◇</div>
+        </div>
+
+        <h2>{{ total_products }}</h2>
+        <p>Products in catalog</p>
+    </a>
+
+    <a href="{% url 'accounts:customer_list' %}" class="stat-card stat-card-link">
+        <div class="stat-card-top">
+            <span>Total Customers</span>
+            <div class="stat-icon">♙</div>
         </div>
 
         <h2>{{ total_customers }}</h2>
         <p>Registered customers</p>
+    </a>
+
+</section>
+
+
+
+
+<!-- DATE FILTER - DIRECTLY ABOVE SALES ANALYTICS -->
+
+<section class="dashboard-filter-panel">
+
+    <form method="GET" class="dashboard-filter-form" id="dashboard-filter-form">
+
+        <div class="filter-field">
+            <label for="period">Sales Period</label>
+
+            <select name="period" id="period">
+                <option value="daily" {% if period == "daily" %}selected{% endif %}>Today</option>
+                <option value="weekly" {% if period == "weekly" %}selected{% endif %}>This Week</option>
+                <option value="monthly" {% if period == "monthly" %}selected{% endif %}>This Month</option>
+                <option value="yearly" {% if period == "yearly" %}selected{% endif %}>This Year</option>
+                <option value="custom" {% if period == "custom" %}selected{% endif %}>Custom Range</option>
+            </select>
+        </div>
+
+        <div
+            class="custom-date-fields"
+            id="custom-date-fields"
+            {% if period != "custom" %}hidden{% endif %}
+        >
+
+            <div class="filter-field">
+                <label for="start_date">Start Date</label>
+
+                <input
+                    type="date"
+                    name="start_date"
+                    id="start_date"
+                    value="{{ start_date|date:'Y-m-d' }}"
+                >
+            </div>
+
+            <div class="filter-field">
+                <label for="end_date">End Date</label>
+
+                <input
+                    type="date"
+                    name="end_date"
+                    id="end_date"
+                    value="{{ end_date|date:'Y-m-d' }}"
+                >
+            </div>
+
+        </div>
+
+        <button type="submit" class="dashboard-filter-button">
+            Apply Filter
+        </button>
+
+    </form>
+
+</section>
+
+<!-- SELECTED PERIOD SUMMARY -->
+
+<section class="dashboard-period-summary">
+
+    <div>
+        <span class="summary-label">Revenue for selected period</span>
+        <h2>₹{{ period_revenue|floatformat:2 }}</h2>
+    </div>
+
+    <div>
+        <span class="summary-label">Paid orders for selected period</span>
+        <h2>{{ period_order_count }}</h2>
+    </div>
+
+    <div>
+        <span class="summary-label">Selected date range</span>
+        <h2 class="summary-date">
+            {{ start_date|date:"d M Y" }} – {{ end_date|date:"d M Y" }}
+        </h2>
     </div>
 
 </section>
 
 
-<!-- Dashboard Bottom Section -->
-<section class="dashboard-bottom">
+<!-- SALES ANALYTICS -->
+
+<section class="dashboard-section">
+
+    <div class="dashboard-section-heading">
+        <div>
+            <h2>Sales Analytics</h2>
+            <p>Revenue and order performance for the selected period.</p>
+        </div>
+    </div>
+
+    <div class="sales-charts-grid">
+
+        <div class="sales-chart-card">
+
+            <div class="sales-chart-heading">
+                <h3>Revenue Trend</h3>
+                <span>₹</span>
+            </div>
+
+            <div class="dashboard-chart-container">
+                <canvas id="dashboardRevenueChart"></canvas>
+            </div>
+
+        </div>
+
+        <div class="sales-chart-card">
+
+            <div class="sales-chart-heading">
+                <h3>Orders Trend</h3>
+                <span>Orders</span>
+            </div>
+
+            <div class="dashboard-chart-container">
+                <canvas id="dashboardOrdersChart"></canvas>
+            </div>
+
+        </div>
+
+    </div>
+
+</section>
+
+
+<!-- BEST SELLING PRODUCTS AND CATEGORIES -->
+
+<section class="dashboard-section">
+
+    <div class="dashboard-section-heading">
+        <div>
+            <h2>Best Sellers</h2>
+            <p>Top-performing products and categories for the selected period.</p>
+        </div>
+    </div>
+
+    <div class="dashboard-ranking-grid">
+
+        <!-- TOP PRODUCTS -->
+
+        <div class="dashboard-panel">
+
+            <div class="panel-heading">
+                <div>
+                    <h3>Top 10 Products</h3>
+                    <p>Ranked by units sold</p>
+                </div>
+            </div>
+
+            {% if best_selling_products %}
+
+                <div class="dashboard-table-wrapper">
+
+                    <table class="dashboard-table">
+
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Product</th>
+                                <th>Sold</th>
+                                <th>Revenue</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            {% for product in best_selling_products %}
+
+                                <tr>
+                                    <td>{{ forloop.counter }}</td>
+
+                                    <td>
+                                        <strong>{{ product.name }}</strong>
+                                        <small>{{ product.sku }}</small>
+                                    </td>
+
+                                    <td>{{ product.units_sold }}</td>
+
+                                    <td>
+                                        ₹{{ product.sales_revenue|floatformat:2 }}
+                                    </td>
+                                </tr>
+
+                            {% endfor %}
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            {% else %}
+
+                <div class="dashboard-empty-state">
+                    No product sales found for this period.
+                </div>
+
+            {% endif %}
+
+        </div>
+
+
+        <!-- TOP CATEGORIES -->
+
+        <div class="dashboard-panel">
+
+            <div class="panel-heading">
+                <div>
+                    <h3>Top 10 Categories</h3>
+                    <p>Ranked by units sold</p>
+                </div>
+            </div>
+
+            {% if best_selling_categories %}
+
+                <div class="dashboard-table-wrapper">
+
+                    <table class="dashboard-table">
+
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Category</th>
+                                <th>Sold</th>
+                                <th>Revenue</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            {% for category in best_selling_categories %}
+
+                                <tr>
+                                    <td>{{ forloop.counter }}</td>
+
+                                    <td>
+                                        <strong>{{ category.name }}</strong>
+                                    </td>
+
+                                    <td>{{ category.units_sold }}</td>
+
+                                    <td>
+                                        ₹{{ category.sales_revenue|floatformat:2 }}
+                                    </td>
+                                </tr>
+
+                            {% endfor %}
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            {% else %}
+
+                <div class="dashboard-empty-state">
+                    No category sales found for this period.
+                </div>
+
+            {% endif %}
+
+        </div>
+
+    </div>
+
+</section>
+
+
+<!-- ORDER OVERVIEW -->
+
+<section class="dashboard-section">
+
+    <div class="dashboard-section-heading">
+
+        <div>
+            <h2>Order Overview</h2>
+            <p>Current order distribution.</p>
+        </div>
+
+        <a href="{% url 'orders:admin_order_list' %}" class="dashboard-text-link">
+            Manage Orders →
+        </a>
+
+    </div>
+
+    <div class="order-status-grid">
+
+        <div class="order-status-card order-status-pending">
+            <span>Pending</span>
+            <strong>{{ order_status_counts.pending|default:0 }}</strong>
+        </div>
+
+        <div class="order-status-card order-status-confirmed">
+            <span>Confirmed</span>
+            <strong>{{ order_status_counts.confirmed|default:0 }}</strong>
+        </div>
+
+        <div class="order-status-card order-status-processing">
+            <span>Processing</span>
+            <strong>{{ order_status_counts.processing|default:0 }}</strong>
+        </div>
+
+        <div class="order-status-card order-status-shipped">
+            <span>Shipped</span>
+            <strong>{{ order_status_counts.shipped|default:0 }}</strong>
+        </div>
+
+        <div class="order-status-card order-status-out-for-delivery">
+            <span>Out for Delivery</span>
+            <strong>{{ order_status_counts.out_for_delivery|default:0 }}</strong>
+        </div>
+
+        <div class="order-status-card order-status-delivered">
+            <span>Delivered</span>
+            <strong>{{ order_status_counts.delivered|default:0 }}</strong>
+        </div>
+
+    </div>
+
+</section>
+
+
+<!-- INVENTORY ALERTS -->
+
+<section class="dashboard-section">
+
+    <div class="dashboard-section-heading">
+
+        <div>
+            <h2>Inventory Alerts</h2>
+
+            <p>
+                {{ low_stock_count }} active product{{ low_stock_count|pluralize }}
+                with {{ low_stock_threshold }} or fewer units remaining.
+            </p>
+        </div>
+
+        <a href="{% url 'products:product_list' %}" class="dashboard-text-link">
+            Manage Products →
+        </a>
+
+    </div>
 
     <div class="dashboard-panel">
 
-        <div class="panel-heading">
-            <h2>Recent Orders</h2>
-            <a href="#">View All</a>
-        </div>
+        {% if low_stock_products %}
 
-        <div class="empty-state">
-            <span class="empty-icon">▣</span>
-            <h3>No Orders Yet</h3>
-            <p>New customer orders will appear here.</p>
-        </div>
+            <div class="dashboard-table-wrapper">
 
-    </div>
+                <table class="dashboard-table">
 
+                    <thead>
+                        <tr>
+                            <th>Product</th>
+                            <th>SKU</th>
+                            <th>Available Stock</th>
+                            <th>Stock Status</th>
+                        </tr>
+                    </thead>
 
-    <div class="dashboard-panel quick-actions">
+                    <tbody>
 
-        <div class="panel-heading">
-            <h2>Quick Actions</h2>
-        </div>
+                        {% for product in low_stock_products %}
 
-        <a href="{% url 'products:product_create' %}" class="action-link">
-            <span>＋</span>
-            Add New Product
-        </a>
+                            <tr>
+                                <td>
+                                    <strong>{{ product.name }}</strong>
+                                </td>
 
-        <a href="{% url 'products:category_create' %}" class="action-link">
-            <span>＋</span>
-            Add New Category
-        </a>
+                                <td>{{ product.sku }}</td>
 
-        <a href="#" class="action-link">
-            <span>▤</span>
-            Manage Orders
-        </a>
+                                <td>{{ product.stock }}</td>
+
+                                <td>
+
+                                    {% if product.stock == 0 %}
+
+                                        <span class="stock-status stock-out">
+                                            Out of Stock
+                                        </span>
+
+                                    {% else %}
+
+                                        <span class="stock-status stock-low">
+                                            Low Stock
+                                        </span>
+
+                                    {% endif %}
+
+                                </td>
+                            </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        {% else %}
+
+            <div class="dashboard-empty-state">
+                All active products have sufficient stock.
+            </div>
+
+        {% endif %}
 
     </div>
 
 </section>
+
+
+<!-- RECENT ORDERS -->
+
+<section class="dashboard-section">
+
+    <div class="dashboard-section-heading">
+
+        <div>
+            <h2>Recent Orders</h2>
+            <p>Latest orders received by Shristi.</p>
+        </div>
+
+        <a href="{% url 'orders:admin_order_list' %}" class="dashboard-text-link">
+            View All Orders →
+        </a>
+
+    </div>
+
+    <div class="dashboard-panel">
+
+        {% if recent_orders %}
+
+            <div class="dashboard-table-wrapper">
+
+                <table class="dashboard-table">
+
+                    <thead>
+                        <tr>
+                            <th>Order ID</th>
+                            <th>Customer</th>
+                            <th>Date</th>
+                            <th>Amount</th>
+                            <th>Payment</th>
+                            <th>Status</th>
+                            <th>Details</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        {% for order in recent_orders %}
+
+                            <tr>
+
+                                <td>
+                                    <strong>{{ order.order_id }}</strong>
+                                </td>
+
+                                <td>
+                                    {{ order.full_name }}
+                                </td>
+
+                                <td>
+                                    {{ order.order_date|date:"d M Y" }}
+                                </td>
+
+                                <td>
+                                    ₹{{ order.grand_total|floatformat:2 }}
+                                </td>
+
+
+                                <!-- PAYMENT STATUS BADGE -->
+
+                                <td>
+
+                                    {% if order.payment_status == "paid" %}
+
+                                        <span class="dashboard-status-badge payment-status-paid">
+                                            {{ order.get_payment_status_display }}
+                                        </span>
+
+                                    {% elif order.payment_status == "pending" %}
+
+                                        <span class="dashboard-status-badge payment-status-pending">
+                                            {{ order.get_payment_status_display }}
+                                        </span>
+
+                                    {% elif order.payment_status == "failed" %}
+
+                                        <span class="dashboard-status-badge payment-status-failed">
+                                            {{ order.get_payment_status_display }}
+                                        </span>
+
+                                    {% elif order.payment_status == "refund_pending" %}
+
+                                        <span class="dashboard-status-badge payment-status-refund-pending">
+                                            {{ order.get_payment_status_display }}
+                                        </span>
+
+                                    {% elif order.payment_status == "refunded" %}
+
+                                        <span class="dashboard-status-badge payment-status-refunded">
+                                            {{ order.get_payment_status_display }}
+                                        </span>
+
+                                    {% else %}
+
+                                        <span class="dashboard-status-badge payment-status-default">
+                                            {{ order.get_payment_status_display }}
+                                        </span>
+
+                                    {% endif %}
+
+                                </td>
+
+
+                                <!-- ORDER STATUS BADGE -->
+
+                                <td>
+
+                                    {% if order.status == "pending" %}
+
+                                        <span class="dashboard-status-badge order-badge-pending">
+                                            {{ order.get_status_display }}
+                                        </span>
+
+                                    {% elif order.status == "confirmed" %}
+
+                                        <span class="dashboard-status-badge order-badge-confirmed">
+                                            {{ order.get_status_display }}
+                                        </span>
+
+                                    {% elif order.status == "processing" %}
+
+                                        <span class="dashboard-status-badge order-badge-processing">
+                                            {{ order.get_status_display }}
+                                        </span>
+
+                                    {% elif order.status == "shipped" %}
+
+                                        <span class="dashboard-status-badge order-badge-shipped">
+                                            {{ order.get_status_display }}
+                                        </span>
+
+                                    {% elif order.status == "out_for_delivery" %}
+
+                                        <span class="dashboard-status-badge order-badge-out-for-delivery">
+                                            {{ order.get_status_display }}
+                                        </span>
+
+                                    {% elif order.status == "delivered" %}
+
+                                        <span class="dashboard-status-badge order-badge-delivered">
+                                            {{ order.get_status_display }}
+                                        </span>
+
+                                    {% elif order.status == "cancelled" %}
+
+                                        <span class="dashboard-status-badge order-badge-cancelled">
+                                            {{ order.get_status_display }}
+                                        </span>
+
+                                    {% elif order.status == "returned" %}
+
+                                        <span class="dashboard-status-badge order-badge-returned">
+                                            {{ order.get_status_display }}
+                                        </span>
+
+                                    {% else %}
+
+                                        <span class="dashboard-status-badge order-badge-default">
+                                            {{ order.get_status_display }}
+                                        </span>
+
+                                    {% endif %}
+
+                                </td>
+
+
+                                <!-- ORDER DETAILS LINK -->
+
+                                <td>
+                                    <a
+                                        href="{% url 'orders:admin_order_detail' order.order_id %}"
+                                        class="dashboard-view-link"
+                                    >
+                                        View
+                                    </a>
+                                </td>
+
+                            </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        {% else %}
+
+            <div class="dashboard-empty-state">
+                No orders have been received yet.
+            </div>
+
+        {% endif %}
+
+    </div>
+
+</section>
+
+
+<!-- CHART DATA -->
+
+{{ charts|json_script:"dashboard-chart-data" }}
+
+{% endblock %}
+
+
+{% block extra_js %}
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    // ----------------------------------------
+    // DATE FILTER
+    // ----------------------------------------
+
+    const periodSelect = document.getElementById("period");
+    const customDateFields = document.getElementById("custom-date-fields");
+
+    if (periodSelect && customDateFields) {
+
+        periodSelect.addEventListener("change", function () {
+
+            const isCustom = this.value === "custom";
+
+            customDateFields.hidden = !isCustom;
+
+        });
+
+    }
+
+
+    // ----------------------------------------
+    // CHART DATA
+    // ----------------------------------------
+
+    const chartElement = document.getElementById("dashboard-chart-data");
+
+    if (!chartElement) {
+        return;
+    }
+
+    const chartData = JSON.parse(chartElement.textContent);
+
+    const revenueCanvas = document.getElementById("dashboardRevenueChart");
+    const ordersCanvas = document.getElementById("dashboardOrdersChart");
+
+    if (typeof Chart === "undefined" || !revenueCanvas || !ordersCanvas) {
+        return;
+    }
+
+
+    // ----------------------------------------
+    // REVENUE CHART
+    // ----------------------------------------
+
+    new Chart(revenueCanvas, {
+
+        type: "line",
+
+        data: {
+
+            labels: chartData.sales.labels,
+
+            datasets: [{
+
+                label: "Revenue",
+                data: chartData.sales.values,
+
+                borderColor: "#755B46",
+                backgroundColor: "rgba(117, 91, 70, 0.12)",
+
+                fill: true,
+                tension: 0.35,
+
+                borderWidth: 2,
+                pointRadius: 3,
+                pointHoverRadius: 5
+
+            }]
+
+        },
+
+        options: {
+
+            responsive: true,
+            maintainAspectRatio: false,
+
+            interaction: {
+                intersect: false,
+                mode: "index"
+            },
+
+            plugins: {
+
+                legend: {
+                    display: false
+                }
+
+            },
+
+            scales: {
+
+                y: {
+
+                    beginAtZero: true,
+
+                    ticks: {
+
+                        callback: function (value) {
+
+                            return "₹" + Number(value).toLocaleString("en-IN");
+
+                        }
+
+                    }
+
+                }
+
+            }
+
+        }
+
+    });
+
+
+    // ----------------------------------------
+    // ORDERS CHART
+    // ----------------------------------------
+
+    new Chart(ordersCanvas, {
+
+        type: "bar",
+
+        data: {
+
+            labels: chartData.orders.labels,
+
+            datasets: [{
+
+                label: "Orders",
+                data: chartData.orders.values,
+
+                backgroundColor: "rgba(168, 149, 128, 0.75)",
+                borderColor: "#755B46",
+
+                borderWidth: 1,
+                borderRadius: 5,
+
+                maxBarThickness: 35
+
+            }]
+
+        },
+
+        options: {
+
+            responsive: true,
+            maintainAspectRatio: false,
+
+            plugins: {
+
+                legend: {
+                    display: false
+                }
+
+            },
+
+            scales: {
+
+                y: {
+
+                    beginAtZero: true,
+
+                    ticks: {
+                        precision: 0
+                    }
+
+                }
+
+            }
+
+        }
+
+    });
+
+});
+</script>
 
 {% endblock %}

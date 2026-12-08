@@ -418,7 +418,9 @@
 
         </div>
 
+        
         <!-- PAGINATION -->
+
         {% if page_obj.paginator.num_pages > 1 %}
 
         <div class="order-pagination">
@@ -431,33 +433,41 @@
             <div class="order-pagination-buttons">
 
                 <!-- PREVIOUS -->
+
                 {% if page_obj.has_previous %}
 
                 <a
                     href="?{{ previous_page_url }}"
                     class="order-page-link"
                 >
+                    <i class="fa-solid fa-chevron-left"></i>
                     Previous
                 </a>
 
                 {% endif %}
 
-                <!-- PAGE NUMBERS -->
+                <!-- LIMITED PAGE NUMBERS -->
+
                 {% for page_link in pagination_links %}
 
-                <a
-                    href="?{{ page_link.url }}"
-                    class="order-page-link {% if page_link.number == page_obj.number %}active{% endif %}"
-                    {% if page_link.number == page_obj.number %}
-                    aria-current="page"
+                    {% if page_link.number >= page_obj.number|add:"-2" and page_link.number <= page_obj.number|add:"2" %}
+
+                    <a
+                        href="?{{ page_link.url }}"
+                        class="order-page-link {% if page_link.number == page_obj.number %}active{% endif %}"
+                        {% if page_link.number == page_obj.number %}
+                            aria-current="page"
+                        {% endif %}
+                    >
+                        {{ page_link.number }}
+                    </a>
+
                     {% endif %}
-                >
-                    {{ page_link.number }}
-                </a>
 
                 {% endfor %}
 
                 <!-- NEXT -->
+
                 {% if page_obj.has_next %}
 
                 <a
@@ -465,6 +475,7 @@
                     class="order-page-link"
                 >
                     Next
+                    <i class="fa-solid fa-chevron-right"></i>
                 </a>
 
                 {% endif %}
@@ -474,6 +485,7 @@
         </div>
 
         {% endif %}
+
 
     </div>
 

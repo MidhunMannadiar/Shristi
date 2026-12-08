@@ -269,8 +269,6 @@
 
                     {% if order.payment_status == "refunded" %}
 
-                        <!-- REFUND COMPLETED -->
-
                         <div class="order-refund-completed-message">
 
                             <i class="fa-solid fa-circle-check"></i>
@@ -280,12 +278,10 @@
 
                     {% elif order.payment_status == "refund_pending" and order.status == "returned" %}
 
-                        <!-- COMPLETE WALLET REFUND -->
-
                         <form
-    method="POST"
-    onsubmit="return confirmRefund(this);"
->
+                            method="POST"
+                            onsubmit="return confirmRefund(this);"
+                        >
 
                             {% csrf_token %}
 
@@ -720,7 +716,8 @@
 </section>
 
 {% endblock %}
-{% block content %}
+
+{% block extra_js %}
 <script>
     function confirmRefund(form) {
         const amount = "{{ order.grand_total|floatformat:2 }}";

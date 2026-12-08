@@ -32,6 +32,13 @@ from django.db.models.deletion import ProtectedError
 from datetime import timedelta
 from orders.models import Order
 
+from django.db.models import Count, F, Sum, DecimalField, ExpressionWrapper
+from sales_reports.services import (
+    get_report_period,
+    get_paid_sales_orders,
+    build_sales_charts,
+)
+
 User = get_user_model()
 
 
@@ -102,30 +109,256 @@ def admin_required(view_func):
     return wrapper
 
 
+
 @admin_required
 def admin_dashboard(request):
+
+    # --------------------------------------------------
+    # DATE FILTER
+    # --------------------------------------------------
+
+    period = request.GET.get("period", "monthly")
+
+    start_date_input = request.GET.get("start_date")
+    end_date_input = request.GET.get("end_date")
+
+    try:
+        start_date, end_date = get_report_period(
+            period,
+            start_date_input,
+            end_date_input,
+        )
+
+    except ValueError as error:
+        messages.warning(request, str(error))
+
+        period = "monthly"
+
+        start_date, end_date = get_report_period(
+            "monthly"
+        )
+
+    # --------------------------------------------------
+    # OVERVIEW STATISTICS
+    # --------------------------------------------------
 
     total_products = Product.objects.count()
 
     total_categories = Category.objects.count()
 
     total_customers = User.objects.filter(
-        is_admin=False
+        is_admin=False,
+        is_superuser=False,
     ).count()
 
     total_orders = Order.objects.count()
+
+    # All-time successfully paid revenue.
+    all_time_paid_orders = (
+        Order.objects.filter(
+            payment_status=Order.PaymentStatus.PAID,
+        )
+        .exclude(
+            status__in=[
+                Order.OrderStatus.CANCELLED,
+                Order.OrderStatus.RETURNED,
+            ]
+        )
+    )
+
+    total_revenue = (
+        all_time_paid_orders.aggregate(
+            total=Sum("grand_total")
+        )["total"] or 0
+    )
+
+    # --------------------------------------------------
+    # SELECTED PERIOD SALES
+    # --------------------------------------------------
+
+    paid_orders = get_paid_sales_orders(
+        start_date,
+        end_date,
+    )
+
+    # Evaluate once so the chart and rankings use the
+    # same set of orders.
+    paid_order_list = list(paid_orders)
+
+    paid_order_ids = [
+        order.pk for order in paid_order_list
+    ]
+
+    period_revenue = sum(
+        (order.grand_total or 0 for order in paid_order_list),
+        0,
+    )
+
+    period_order_count = len(paid_order_list)
+
+    # --------------------------------------------------
+    # SALES CHARTS
+    # --------------------------------------------------
+
+    charts = build_sales_charts(
+        paid_order_list,
+        start_date,
+        end_date,
+    )
+
+    # --------------------------------------------------
+    # BEST-SELLING PRODUCTS
+    # --------------------------------------------------
+
+    best_selling_products = []
+
+    if paid_order_ids:
+
+        best_selling_products = list(
+            Product.objects.filter(
+                order_items__order_id__in=paid_order_ids,
+            )
+            .annotate(
+                units_sold=Sum(
+                    "order_items__quantity"
+                ),
+                sales_revenue=Sum(
+                    ExpressionWrapper(
+                        F("order_items__selling_price")
+                        * F("order_items__quantity"),
+                        output_field=DecimalField(
+                            max_digits=14,
+                            decimal_places=2,
+                        ),
+                    )
+                ),
+            )
+            .order_by("-units_sold", "-sales_revenue")
+            .values(
+                "id",
+                "name",
+                "sku",
+                "stock",
+                "units_sold",
+                "sales_revenue",
+            )[:10]
+        )
+
+    # --------------------------------------------------
+    # BEST-SELLING CATEGORIES
+    # --------------------------------------------------
+
+    best_selling_categories = []
+
+    if paid_order_ids:
+
+        best_selling_categories = list(
+            Category.objects.filter(
+                products__order_items__order_id__in=paid_order_ids,
+            )
+            .annotate(
+                units_sold=Sum(
+                    "products__order_items__quantity"
+                ),
+                sales_revenue=Sum(
+                    ExpressionWrapper(
+                        F("products__order_items__selling_price")
+                        * F("products__order_items__quantity"),
+                        output_field=DecimalField(
+                            max_digits=14,
+                            decimal_places=2,
+                        ),
+                    )
+                ),
+            )
+            .order_by("-units_sold", "-sales_revenue")
+            .values(
+                "id",
+                "name",
+                "units_sold",
+                "sales_revenue",
+            )[:10]
+        )
+
+    # --------------------------------------------------
+    # LOW STOCK PRODUCTS
+    # --------------------------------------------------
+
+    low_stock_threshold = 5
+
+    low_stock_products = Product.objects.filter(
+        is_active=True,
+        stock__lte=low_stock_threshold,
+    ).order_by("stock", "name")[:10]
+
+    low_stock_count = Product.objects.filter(
+        is_active=True,
+        stock__lte=low_stock_threshold,
+    ).count()
+
+    # --------------------------------------------------
+    # RECENT ORDERS
+    # --------------------------------------------------
+
+    recent_orders = (
+        Order.objects.select_related("user")
+        .order_by("-order_date")[:8]
+    )
+
+    # --------------------------------------------------
+    # ORDER STATUS OVERVIEW
+    # --------------------------------------------------
+
+    order_status_counts = {
+        item["status"]: item["count"]
+        for item in (
+            Order.objects.values("status")
+            .annotate(count=Count("id"))
+        )
+    }
+
+    # --------------------------------------------------
+    # FINAL DASHBOARD CONTEXT
+    # --------------------------------------------------
 
     return render(
         request,
         "shristi_admin/dashboard.html",
         {
             "now": timezone.now(),
+
+            # Overview
+            "total_revenue": total_revenue,
+            "total_orders": total_orders,
             "total_products": total_products,
             "total_categories": total_categories,
             "total_customers": total_customers,
-            "total_orders": total_orders,
-        }
+
+            # Selected period
+            "period": period,
+            "start_date": start_date,
+            "end_date": end_date,
+            "period_revenue": period_revenue,
+            "period_order_count": period_order_count,
+
+            # Charts
+            "charts": charts,
+
+            # Rankings
+            "best_selling_products": best_selling_products,
+            "best_selling_categories": best_selling_categories,
+
+            # Inventory
+            "low_stock_products": low_stock_products,
+            "low_stock_count": low_stock_count,
+            "low_stock_threshold": low_stock_threshold,
+
+            # Orders
+            "recent_orders": recent_orders,
+            "order_status_counts": order_status_counts,
+        },
     )
+
 
 
 @admin_required
