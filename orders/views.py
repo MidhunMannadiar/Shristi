@@ -35,11 +35,61 @@ from django.core.exceptions import ValidationError
 from django.conf import settings
 from django.core.paginator import Paginator
 
+from wallet.models import Wallet
+from wallet.services import refund_wallet
 
+# =========================================
+# REFUND ORDER AMOUNT TO CUSTOMER WALLET
+# =========================================
 
-# =========================
-# ADMIN ORDER LIST
-# =========================
+def refund_order_to_wallet(order, refund_type):
+    """
+    Refund the complete order amount to the customer's wallet.
+
+    Supports:
+    - Customer cancellation
+    - Admin cancellation
+    - Completed returns
+
+    Duplicate refunds are prevented using a unique reference.
+    """
+
+    if order.payment_status not in [
+        Order.PaymentStatus.PAID,
+        Order.PaymentStatus.REFUND_PENDING,
+    ]:
+        raise ValidationError(
+            "This order is not eligible for a wallet refund."
+        )
+
+    wallet, created = Wallet.objects.get_or_create(
+        user=order.user
+    )
+
+    reference = (
+        f"ORDER_{refund_type.upper()}_REFUND_{order.pk}"
+    )
+
+    refund_wallet(
+        wallet_id=wallet.pk,
+        amount=order.grand_total,
+        reference=reference,
+        description=(
+            f"{refund_type.title()} refund for "
+            f"order {order.order_id}"
+        ),
+    )
+
+    order.payment_status = Order.PaymentStatus.REFUNDED
+
+    order.save(
+        update_fields=[
+            "payment_status",
+            "updated_at",
+        ]
+    )
+
+    return True
 
 @admin_required
 def admin_order_list(request):
@@ -345,8 +395,6 @@ def admin_order_list(request):
         context
     )
 
-
-
 def restock_order_items(
     order,
     customer_request,
@@ -446,6 +494,10 @@ def restock_order_items(
 
 
 
+# =========================
+# ADMIN ORDER DETAIL
+# =========================
+
 @admin_required
 def admin_order_detail(request, order_id):
 
@@ -459,7 +511,7 @@ def admin_order_detail(request, order_id):
     if request.method == "POST":
 
         # =================================
-        # COMPLETE REFUND
+        # COMPLETE RETURN WALLET REFUND
         # =================================
 
         if request.POST.get("action") == "complete_refund":
@@ -492,7 +544,6 @@ def admin_order_detail(request, order_id):
                     status=OrderRequest.RequestStatus.APPROVED
                 )
 
-                # Already refunded
                 if locked_order.payment_status == (
                     Order.PaymentStatus.REFUNDED
                 ):
@@ -502,7 +553,6 @@ def admin_order_detail(request, order_id):
                         "This refund has already been completed."
                     )
 
-                # Refund must be pending
                 elif locked_order.payment_status != (
                     Order.PaymentStatus.REFUND_PENDING
                 ):
@@ -512,7 +562,6 @@ def admin_order_detail(request, order_id):
                         "This order does not have a pending refund."
                     )
 
-                # Order must be returned
                 elif locked_order.status != (
                     Order.OrderStatus.RETURNED
                 ):
@@ -525,21 +574,16 @@ def admin_order_detail(request, order_id):
 
                 else:
 
-                    # Update payment status
-                    locked_order.payment_status = (
-                        Order.PaymentStatus.REFUNDED
-                    )
-
-                    locked_order.save(
-                        update_fields=[
-                            "payment_status",
-                            "updated_at",
-                        ]
+                    # Credit the full refund to the customer's wallet.
+                    refund_order_to_wallet(
+                        order=locked_order,
+                        refund_type="RETURN"
                     )
 
                     messages.success(
                         request,
-                        "Refund marked as completed."
+                        "Refund completed successfully. "
+                        "The amount has been credited to the customer's wallet."
                     )
 
             return redirect(
@@ -548,7 +592,8 @@ def admin_order_detail(request, order_id):
             )
 
         # =================================
-        # REVIEW CUSTOMER CANCEL / RETURN
+        # REVIEW CUSTOMER RETURN REQUEST
+        # ONLY RETURNS REQUIRE ADMIN APPROVAL
         # =================================
 
         request_id = request.POST.get("request_id")
@@ -563,7 +608,7 @@ def admin_order_detail(request, order_id):
 
                 messages.error(
                     request,
-                    "Invalid customer request."
+                    "Invalid return request."
                 )
 
                 return redirect(
@@ -583,79 +628,25 @@ def admin_order_detail(request, order_id):
                     order_id=order_id
                 )
 
+                # Only pending RETURN requests can be reviewed.
                 customer_request = get_object_or_404(
                     OrderRequest.objects.select_for_update(),
                     id=request_id,
                     order=locked_order,
+                    request_type=OrderRequest.RequestType.RETURN,
                     status=OrderRequest.RequestStatus.PENDING
                 )
 
-                request_type = customer_request.request_type
-
                 if decision == "approve":
 
-                    # -------------------------
-                    # CANCELLATION VALIDATION
-                    # -------------------------
-
-                    if request_type == "cancel":
-
-                        if locked_order.status not in [
-                            Order.OrderStatus.PENDING,
-                            Order.OrderStatus.CONFIRMED,
-                            Order.OrderStatus.PROCESSING,
-                        ]:
-
-                            messages.error(
-                                request,
-                                "This order can no longer be cancelled."
-                            )
-
-                            return redirect(
-                                "orders:admin_order_detail",
-                                order_id=locked_order.order_id
-                            )
-
-                    # -------------------------
-                    # RETURN VALIDATION
-                    # -------------------------
-
-                    elif request_type == "return":
-
-                        if locked_order.status != (
-                            Order.OrderStatus.DELIVERED
-                        ):
-
-                            messages.error(
-                                request,
-                                "Only delivered orders can be returned."
-                            )
-
-                            return redirect(
-                                "orders:admin_order_detail",
-                                order_id=locked_order.order_id
-                            )
-
-                        if locked_order.payment_status != (
-                            Order.PaymentStatus.PAID
-                        ):
-
-                            messages.error(
-                                request,
-                                "The order must be marked as Paid "
-                                "before approving a refund."
-                            )
-
-                            return redirect(
-                                "orders:admin_order_detail",
-                                order_id=locked_order.order_id
-                            )
-
-                    else:
+                    # Only delivered orders can be returned.
+                    if locked_order.status != (
+                        Order.OrderStatus.DELIVERED
+                    ):
 
                         messages.error(
                             request,
-                            "Invalid request type."
+                            "Only delivered orders can be returned."
                         )
 
                         return redirect(
@@ -663,38 +654,51 @@ def admin_order_detail(request, order_id):
                             order_id=locked_order.order_id
                         )
 
-                    # -------------------------
-                    # RESTORE STOCK
-                    # -------------------------
+                    # Only paid orders are eligible for a return refund.
+                    if locked_order.payment_status != (
+                        Order.PaymentStatus.PAID
+                    ):
 
-                    if request_type == "cancel":
-
-                        restock_order_items(
-                            order=locked_order,
-                            customer_request=customer_request,
-                            admin_user=request.user,
-                            transaction_type=(
-                                InventoryTransaction.TransactionType
-                                .CANCELLATION_RESTOCK
-                            ),
+                        messages.error(
+                            request,
+                            "The order must be marked as Paid "
+                            "before approving a return."
                         )
 
-                    elif request_type == "return":
-
-                        restock_order_items(
-                            order=locked_order,
-                            customer_request=customer_request,
-                            admin_user=request.user,
-                            transaction_type=(
-                                InventoryTransaction.TransactionType
-                                .RETURN_RESTOCK
-                            ),
+                        return redirect(
+                            "orders:admin_order_detail",
+                            order_id=locked_order.order_id
                         )
 
-                # -------------------------
-                # SAVE REQUEST DECISION
-                # -------------------------
+                    # Restore returned product stock.
+                    restock_order_items(
+                        order=locked_order,
+                        customer_request=customer_request,
+                        admin_user=request.user,
+                        transaction_type=(
+                            InventoryTransaction.TransactionType
+                            .RETURN_RESTOCK
+                        ),
+                    )
 
+                    # Mark the order as returned.
+                    locked_order.status = (
+                        Order.OrderStatus.RETURNED
+                    )
+
+                    locked_order.payment_status = (
+                        Order.PaymentStatus.REFUND_PENDING
+                    )
+
+                    locked_order.save(
+                        update_fields=[
+                            "status",
+                            "payment_status",
+                            "updated_at",
+                        ]
+                    )
+
+                # Save the admin's decision.
                 customer_request.status = (
                     OrderRequest.RequestStatus.APPROVED
                     if decision == "approve"
@@ -714,44 +718,13 @@ def admin_order_detail(request, order_id):
                     ]
                 )
 
-                # -------------------------
-                # UPDATE ORDER
-                # -------------------------
-
-                if decision == "approve":
-
-                    if request_type == "cancel":
-
-                        locked_order.status = (
-                            Order.OrderStatus.CANCELLED
-                        )
-
-                    elif request_type == "return":
-
-                        # Automatically update order status
-                        locked_order.status = (
-                            Order.OrderStatus.RETURNED
-                        )
-
-                        # Automatically update payment status
-                        locked_order.payment_status = (
-                            Order.PaymentStatus.REFUND_PENDING
-                        )
-
-                    locked_order.save(
-                        update_fields=[
-                            "status",
-                            "payment_status",
-                            "updated_at",
-                        ]
-                    )
-
             messages.success(
                 request,
                 (
-                    "Customer request has been approved."
+                    "Return request approved. "
+                    "Complete the wallet refund when ready."
                     if decision == "approve"
-                    else "Customer request has been rejected."
+                    else "Return request rejected."
                 )
             )
 
@@ -789,16 +762,12 @@ def admin_order_detail(request, order_id):
                     "The payment status is already set to this value."
                 )
 
-            elif (
-                new_payment_status == Order.PaymentStatus.REFUNDED
-                and order.payment_status
-                != Order.PaymentStatus.REFUND_PENDING
-            ):
+            elif new_payment_status == Order.PaymentStatus.REFUNDED:
 
                 messages.error(
                     request,
-                    "Complete the refund using the refund action "
-                    "after an approved return."
+                    "Please use the Complete Wallet Refund action "
+                    "to credit the customer's wallet."
                 )
 
             else:
@@ -923,12 +892,15 @@ def admin_order_detail(request, order_id):
             order.customer_requests.all()
         ),
 
+        # Only pending RETURN requests need admin attention.
         "pending_requests": (
             order.customer_requests.filter(
+                request_type=OrderRequest.RequestType.RETURN,
                 status=OrderRequest.RequestStatus.PENDING
             )
         ),
 
+        # Approved return requests awaiting/completing refunds.
         "approved_return_requests": (
             order.customer_requests.filter(
                 request_type=OrderRequest.RequestType.RETURN,
@@ -942,7 +914,6 @@ def admin_order_detail(request, order_id):
         "shristi_admin/order_detail.html",
         context
     )
-
 # =========================
 # CUSTOMER MY ORDERS
 # =========================
@@ -1331,6 +1302,10 @@ def customer_order_detail(request, order_id):
 
 
 
+# =========================
+# CUSTOMER CANCEL / RETURN REQUEST
+# =========================
+
 @login_required(login_url="accounts:customer_login")
 def customer_order_request(request, order_id, request_type):
 
@@ -1434,7 +1409,6 @@ def customer_order_request(request, order_id, request_type):
             ""
         ).strip()
 
-        # Use custom reason when Other is selected.
         if selected_reason == "Other":
             reason = custom_reason
         else:
@@ -1563,8 +1537,6 @@ def customer_order_request(request, order_id, request_type):
 
         with transaction.atomic():
 
-            # Lock the order to prevent simultaneous
-            # cancellation requests from processing twice.
             locked_order = get_object_or_404(
                 Order.objects.select_for_update(),
                 order_id=order_id,
@@ -1631,7 +1603,6 @@ def customer_order_request(request, order_id, request_type):
 
             if request_type == "cancel":
 
-                # Create cancellation as approved.
                 customer_request = OrderRequest.objects.create(
                     order=locked_order,
                     request_type=OrderRequest.RequestType.CANCEL,
@@ -1640,7 +1611,7 @@ def customer_order_request(request, order_id, request_type):
                     reviewed_at=timezone.now(),
                 )
 
-                # Restore product stock automatically.
+                # Restore product stock.
                 restock_order_items(
                     order=locked_order,
                     customer_request=customer_request,
@@ -1651,7 +1622,7 @@ def customer_order_request(request, order_id, request_type):
                     ),
                 )
 
-                # Cancel the order immediately.
+                # Cancel the order.
                 locked_order.status = (
                     Order.OrderStatus.CANCELLED
                 )
@@ -1663,10 +1634,28 @@ def customer_order_request(request, order_id, request_type):
                     ]
                 )
 
-                messages.success(
-                    request,
-                    "Your order has been cancelled successfully."
-                )
+                # Refund paid orders to the customer's wallet.
+                if locked_order.payment_status == (
+                    Order.PaymentStatus.PAID
+                ):
+
+                    refund_order_to_wallet(
+                        order=locked_order,
+                        refund_type="CANCEL"
+                    )
+
+                    messages.success(
+                        request,
+                        "Your order has been cancelled successfully. "
+                        "The refund has been credited to your wallet."
+                    )
+
+                else:
+
+                    messages.success(
+                        request,
+                        "Your order has been cancelled successfully."
+                    )
 
             # -------------------------------------
             # RETURN REQUEST
@@ -1674,6 +1663,20 @@ def customer_order_request(request, order_id, request_type):
             # -------------------------------------
 
             elif request_type == "return":
+
+                if locked_order.payment_status != (
+                    Order.PaymentStatus.PAID
+                ):
+
+                    messages.error(
+                        request,
+                        "Only paid orders can be returned."
+                    )
+
+                    return redirect(
+                        "orders:customer_order_detail",
+                        order_id=locked_order.order_id
+                    )
 
                 OrderRequest.objects.create(
                     order=locked_order,
@@ -1706,6 +1709,7 @@ def customer_order_request(request, order_id, request_type):
             "request_type": request_type,
         }
     )
+
 
 # =========================================
 # CUSTOMER INVOICE PREVIEW

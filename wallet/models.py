@@ -122,3 +122,43 @@ class WalletTopUp(models.Model):
 
     def __str__(self):
         return f"{self.wallet.user} - ₹{self.amount} - {self.status}"
+
+
+class WalletReservation(models.Model):
+
+    class Status(models.TextChoices):
+        RESERVED = "RESERVED", "Reserved"
+        CONSUMED = "CONSUMED", "Consumed"
+        RELEASED = "RELEASED", "Released"
+
+    wallet = models.ForeignKey(
+        Wallet,
+        on_delete=models.PROTECT,
+        related_name="reservations"
+    )
+
+    order = models.OneToOneField(
+        "orders.Order",
+        on_delete=models.PROTECT,
+        related_name="wallet_reservation"
+    )
+
+    amount = models.DecimalField(
+        max_digits=12,
+        decimal_places=2
+    )
+
+    status = models.CharField(
+        max_length=10,
+        choices=Status.choices,
+        default=Status.RESERVED
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return (
+            f"{self.wallet.user} - "
+            f"₹{self.amount} - {self.status}"
+        )

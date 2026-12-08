@@ -1,0 +1,464 @@
+
+.order-request-page {
+    background: #F8F6F1;
+    min-height: 75vh;
+    padding: 55px 20px;
+    color: #29231F;
+    font-family: "Jost", sans-serif;
+}
+
+.order-request-container {
+    max-width: 680px;
+    margin: 0 auto;
+}
+
+.order-request-heading {
+    text-align: center;
+    margin-bottom: 35px;
+}
+
+.order-request-heading h1 {
+    font-family: "Cormorant Garamond", serif;
+    font-size: 38px;
+    font-weight: 500;
+    color: #49382C;
+    margin: 0 0 10px;
+}
+
+.order-request-heading p {
+    font-size: 13px;
+    color: #88796D;
+    margin: 0;
+}
+
+.order-request-card {
+    background: #FFFFFF;
+    border: 1px solid #EAE1D7;
+    border-radius: 8px;
+    padding: 35px;
+}
+
+.order-request-order-info {
+    background: #F8F6F1;
+    border: 1px solid #E3D8C8;
+    border-radius: 5px;
+    padding: 18px;
+    margin-bottom: 25px;
+}
+
+.order-request-order-info p {
+    margin: 0 0 8px;
+    font-size: 13px;
+    color: #755B46;
+}
+
+.order-request-order-info p:last-child {
+    margin-bottom: 0;
+}
+
+.order-request-order-info strong {
+    color: #49382C;
+    font-weight: 600;
+}
+
+.order-request-products {
+    margin-bottom: 25px;
+}
+
+.order-request-products h3 {
+    font-size: 13px;
+    font-weight: 600;
+    color: #49382C;
+    margin: 0 0 12px;
+}
+
+.order-request-product {
+    border-bottom: 1px solid #EAE1D7;
+    padding: 10px 0;
+    font-size: 13px;
+    color: #755B46;
+}
+
+.order-request-product:last-child {
+    border-bottom: none;
+}
+
+.order-request-field {
+    margin-bottom: 22px;
+}
+
+.order-request-card label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: #49382C;
+    margin-bottom: 9px;
+}
+
+.order-request-card select,
+.order-request-card textarea,
+.order-request-card input[type="file"] {
+    width: 100%;
+    box-sizing: border-box;
+    border: 1px solid #E3D8C8;
+    border-radius: 5px;
+    background: #FFFFFF;
+    color: #49382C;
+    font-family: "Jost", sans-serif;
+    font-size: 13px;
+    padding: 13px;
+    outline: none;
+}
+
+.order-request-card select:focus,
+.order-request-card textarea:focus,
+.order-request-card input[type="file"]:focus {
+    border-color: #A89580;
+}
+
+.order-request-card textarea {
+    resize: vertical;
+    min-height: 130px;
+    line-height: 1.6;
+}
+
+.order-request-card input[type="file"] {
+    background: #F8F6F1;
+}
+
+.order-request-help {
+    font-size: 11px;
+    color: #88796D;
+    line-height: 1.6;
+    margin: 9px 0 0;
+}
+
+.optional-label {
+    color: #88796D;
+    font-size: 11px;
+    font-weight: 400;
+}
+
+.order-request-image-upload {
+    margin-top: 25px;
+}
+
+#returnImagePreviewContainer {
+    margin-top: 15px;
+}
+
+#returnImagePreviewContainer[hidden] {
+    display: none;
+}
+
+#returnImagePreview {
+    display: block;
+    width: 130px;
+    height: 140px;
+    object-fit: cover;
+    border-radius: 5px;
+    border: 1px solid #EAE1D7;
+    margin-bottom: 10px;
+}
+
+#removeReturnImage {
+    padding: 8px 12px;
+    border: 1px solid #E3D8C8;
+    border-radius: 4px;
+    background: #FFFFFF;
+    color: #755B46;
+    font-family: "Jost", sans-serif;
+    font-size: 11px;
+    cursor: pointer;
+}
+
+.order-request-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    margin-top: 30px;
+}
+
+.order-request-back {
+    color: #755B46;
+    font-size: 12px;
+    text-decoration: none;
+}
+
+.order-request-back:hover {
+    color: #49382C;
+    text-decoration: underline;
+}
+
+.order-request-submit {
+    border: none;
+    border-radius: 4px;
+    background: #755B46;
+    color: #FFFFFF;
+    padding: 13px 24px;
+    font-family: "Jost", sans-serif;
+    font-size: 12px;
+    letter-spacing: 0.4px;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.order-request-submit:hover {
+    background: #49382C;
+}
+
+.order-request-warning {
+    background: #F8F6F1;
+    border-left: 3px solid #A89580;
+    padding: 13px 15px;
+    color: #755B46;
+    font-size: 12px;
+    line-height: 1.6;
+    margin-bottom: 25px;
+}
+
+/* =========================================
+   CANCELLATION CONFIRMATION MODAL
+========================================= */
+
+.cancel-confirm-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(41, 35, 31, 0.58);
+    backdrop-filter: blur(4px);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.25s ease, visibility 0.25s ease;
+}
+
+.cancel-confirm-overlay[hidden] {
+    display: none;
+}
+
+.cancel-confirm-overlay.active {
+    opacity: 1;
+    visibility: visible;
+}
+
+.cancel-confirm-modal {
+    width: 100%;
+    max-width: 440px;
+    box-sizing: border-box;
+    padding: 35px;
+    background: #FFFFFF;
+    border: 1px solid #EAE1D7;
+    border-radius: 9px;
+    text-align: center;
+    box-shadow: 0 20px 60px rgba(41, 35, 31, 0.2);
+    transform: translateY(22px) scale(0.97);
+    transition: transform 0.3s ease;
+}
+
+.cancel-confirm-overlay.active .cancel-confirm-modal {
+    transform: translateY(0) scale(1);
+}
+
+.cancel-confirm-icon {
+    width: 58px;
+    height: 58px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 18px;
+    border-radius: 50%;
+    background: #F8F6F1;
+    color: #A4774F;
+    font-size: 24px;
+    animation: cancelIconAppear 0.45s ease both;
+}
+
+.cancel-confirm-eyebrow {
+    display: block;
+    margin-bottom: 8px;
+    color: #A89580;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+}
+
+.cancel-confirm-modal h2 {
+    margin: 0 0 12px;
+    color: #49382C;
+    font-family: "Cormorant Garamond", serif;
+    font-size: 29px;
+    font-weight: 600;
+}
+
+.cancel-confirm-modal > p {
+    margin: 0;
+    color: #88796D;
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+.cancel-confirm-refund {
+    margin-top: 22px;
+    padding: 19px 15px;
+    border: 1px solid #E3D8C8;
+    border-radius: 6px;
+    background: #F8F6F1;
+}
+
+.cancel-confirm-refund-label {
+    color: #755B46;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.cancel-confirm-refund-amount {
+    margin: 7px 0;
+    color: #49382C;
+    font-family: "Cormorant Garamond", serif;
+    font-size: 34px;
+    font-weight: 600;
+}
+
+.cancel-confirm-refund p {
+    margin: 0;
+    color: #88796D;
+    font-size: 11px;
+    line-height: 1.6;
+}
+
+.cancel-confirm-unpaid {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-top: 22px;
+    padding: 15px;
+    border: 1px solid #E3D8C8;
+    border-radius: 6px;
+    background: #F8F6F1;
+    color: #755B46;
+    text-align: left;
+}
+
+.cancel-confirm-unpaid[hidden] {
+    display: none;
+}
+
+.cancel-confirm-unpaid i {
+    margin-top: 3px;
+    font-size: 15px;
+}
+
+.cancel-confirm-unpaid p {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.cancel-confirm-final-note {
+    margin-top: 18px !important;
+    font-size: 11px !important;
+}
+
+.cancel-confirm-actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 27px;
+}
+
+.cancel-confirm-actions button {
+    flex: 1;
+    min-height: 45px;
+    padding: 11px 14px;
+    border-radius: 4px;
+    font-family: "Jost", sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.cancel-confirm-back {
+    border: 1px solid #E3D8C8;
+    background: #FFFFFF;
+    color: #755B46;
+}
+
+.cancel-confirm-back:hover {
+    border-color: #A89580;
+    background: #F8F6F1;
+}
+
+.cancel-confirm-submit {
+    border: 1px solid #755B46;
+    background: #755B46;
+    color: #FFFFFF;
+}
+
+.cancel-confirm-submit:hover {
+    border-color: #49382C;
+    background: #49382C;
+}
+
+.cancel-confirm-submit:disabled {
+    opacity: 0.65;
+    cursor: wait;
+}
+
+@keyframes cancelIconAppear {
+    0% {
+        opacity: 0;
+        transform: scale(0.6);
+    }
+    70% {
+        transform: scale(1.1);
+    }
+    100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@media (max-width: 600px) {
+    .order-request-page {
+        padding: 35px 15px;
+    }
+
+    .order-request-heading h1 {
+        font-size: 32px;
+    }
+
+    .order-request-card {
+        padding: 22px;
+    }
+
+    .order-request-actions {
+        flex-direction: column-reverse;
+        align-items: stretch;
+    }
+
+    .order-request-submit {
+        width: 100%;
+    }
+
+    .order-request-back {
+        text-align: center;
+    }
+
+    .cancel-confirm-modal {
+        padding: 27px 21px;
+    }
+
+    .cancel-confirm-modal h2 {
+        font-size: 26px;
+    }
+
+    .cancel-confirm-actions {
+        flex-direction: column-reverse;
+    }
+}

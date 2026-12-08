@@ -1,3 +1,4 @@
+
 {% extends "storefront/base.html" %}
 
 {% block title %}Payment | Shristi{% endblock %}
@@ -195,6 +196,7 @@
         display: block;
         font-size: 12px;
         color: #8B8177;
+        line-height: 1.6;
     }
 
     .payment-option.disabled {
@@ -249,8 +251,6 @@
         font-size: 12px;
         margin-top: 8px;
     }
-
-    /* COUPON */
 
     .coupon-form {
         margin-top: 20px;
@@ -360,6 +360,30 @@
         color: #49382C;
     }
 
+    .wallet-balance-card {
+        padding: 18px 20px;
+        margin-bottom: 20px;
+        background: #FBF9F6;
+        border: 1px solid #E5DED5;
+    }
+
+    .wallet-balance-card strong {
+        color: #49382C;
+    }
+
+    .wallet-balance-card p {
+        margin: 6px 0 0;
+        color: #8B8177;
+        font-size: 13px;
+    }
+
+    .wallet-insufficient-note {
+        color: #8B8177;
+        font-size: 12px;
+        margin-top: 6px;
+        line-height: 1.6;
+    }
+
     @media (max-width: 600px) {
         .checkout-payment-page {
             margin: 35px auto;
@@ -419,78 +443,58 @@
 </style>
 {% endblock %}
 
+
 {% block content %}
 
 <main class="checkout-payment-page">
 
-    <!-- CHECKOUT PROGRESS -->
     <nav class="checkout-progress">
 
         <a href="{% url 'checkout:address' %}"
            class="progress-step completed progress-step-link">
-
             <span class="step-number">
                 <i class="fa-solid fa-check"></i>
             </span>
-
             <span>Address</span>
-
         </a>
 
         <span class="progress-line completed"></span>
 
         <div class="progress-step active">
-
             <span class="step-number">2</span>
-
             <span>Payment</span>
-
         </div>
 
         <span class="progress-line"></span>
 
-        {% if selected_payment_method == 'cash_on_delivery' or selected_payment_method == 'razorpay' %}
-
+        {% if selected_payment_method %}
             <a href="{% url 'checkout:confirm' %}"
                class="progress-step progress-step-link">
-
                 <span class="step-number">3</span>
-
                 <span>Confirm Order</span>
-
             </a>
-
         {% else %}
-
             <div class="progress-step progress-step-disabled">
-
                 <span class="step-number">3</span>
-
                 <span>Confirm Order</span>
-
             </div>
-
         {% endif %}
 
     </nav>
 
 
-    <!-- PAGE HEADING -->
     <div class="payment-heading">
 
         <h1>Payment</h1>
 
         <p>
-            Choose secure online payment through Razorpay
-            or pay when your order is delivered.
+            Choose your preferred payment method.
         </p>
 
         <a href="{% url 'checkout:cancel' %}"
            class="cancel-checkout-link">
-
             <i class="fa-solid fa-xmark"></i>
             Cancel Checkout
-
         </a>
 
     </div>
@@ -501,9 +505,7 @@
 
         <h3>DELIVERY ADDRESS</h3>
 
-        <p>
-            <strong>{{ selected_address.full_name }}</strong>
-        </p>
+        <p><strong>{{ selected_address.full_name }}</strong></p>
 
         <p>{{ selected_address.address_line }}</p>
 
@@ -558,12 +560,10 @@
         </div>
 
         {% if coupon_applied %}
-
             <div class="summary-row">
                 <span>Coupon Discount ({{ coupon_code }})</span>
                 <span>- ₹{{ coupon_discount|floatformat:2 }}</span>
             </div>
-
         {% endif %}
 
         <div class="summary-row total">
@@ -572,18 +572,14 @@
         </div>
 
         {% if shipping_charge == 0 %}
-
             <p class="free-shipping-note">
                 <i class="fa-solid fa-check-circle"></i>
                 Congratulations! Your order qualifies for free shipping.
             </p>
-
         {% else %}
-
             <p class="free-shipping-note">
                 Free shipping is available on orders of ₹499 or more.
             </p>
-
         {% endif %}
 
     </section>
@@ -605,6 +601,38 @@
             </p>
 
 
+            <!-- WALLET BALANCE -->
+            <div class="wallet-balance-card">
+
+                <strong>
+                    <i class="fa-solid fa-wallet"></i>
+                    Your Shristi Wallet
+                </strong>
+
+                <p>
+                    Available balance:
+                    <strong>
+                        ₹{{ wallet_balance|default:"0.00"|floatformat:2 }}
+                    </strong>
+                </p>
+
+                {% if wallet_balance < grand_total %}
+                    {% if wallet_balance > 0 %}
+                        <p class="wallet-insufficient-note">
+                            Your wallet balance is less than the order total.
+                            You can use your available wallet balance and pay
+                            the remaining amount through Razorpay.
+                        </p>
+                    {% else %}
+                        <p class="wallet-insufficient-note">
+                            Your wallet currently has no available balance.
+                        </p>
+                    {% endif %}
+                {% endif %}
+
+            </div>
+
+
             <!-- RAZORPAY -->
             <label class="payment-option
                 {% if selected_payment_method == 'razorpay' %}selected{% endif %}">
@@ -622,8 +650,8 @@
                     </span>
 
                     <span class="payment-option-description">
-                        Secure payment using UPI, Credit / Debit Cards,
-                        Net Banking and other supported methods
+                        Pay the full order amount using UPI, Credit / Debit
+                        Cards, Net Banking and other supported methods.
                     </span>
 
                 </span>
@@ -631,6 +659,53 @@
                 <span class="payment-status available">
                     Available
                 </span>
+
+            </label>
+
+
+            <!-- WALLET -->
+            <label class="payment-option
+                {% if selected_payment_method == 'wallet' %}selected{% endif %}
+                {% if wallet_balance <= 0 %}disabled{% endif %}">
+
+                <input type="radio"
+                       name="payment_method"
+                       value="wallet"
+                       required
+                       {% if selected_payment_method == 'wallet' %}checked{% endif %}
+                       {% if wallet_balance <= 0 %}disabled{% endif %}>
+
+                <span class="payment-option-content">
+
+                    <span class="payment-option-title">
+                        Shristi Wallet
+                    </span>
+
+                    <span class="payment-option-description">
+
+                        {% if wallet_balance >= grand_total %}
+                            Pay the full order amount using your wallet.
+                        {% elif wallet_balance > 0 %}
+                            Use ₹{{ wallet_balance|floatformat:2 }} from
+                            your wallet and pay the remaining amount
+                            through Razorpay.
+                        {% else %}
+                            Your wallet currently has no available balance.
+                        {% endif %}
+
+                    </span>
+
+                </span>
+
+                {% if wallet_balance > 0 %}
+                    <span class="payment-status available">
+                        Available
+                    </span>
+                {% else %}
+                    <span class="payment-status">
+                        Unavailable
+                    </span>
+                {% endif %}
 
             </label>
 
@@ -652,7 +727,7 @@
                     </span>
 
                     <span class="payment-option-description">
-                        Pay when your order is delivered to your address
+                        Pay when your order is delivered to your address.
                     </span>
 
                 </span>
@@ -664,56 +739,38 @@
             </label>
 
 
-            <!-- UPI DIRECT - COMING SOON -->
+            <!-- DIRECT UPI - COMING SOON -->
             <label class="payment-option disabled">
 
-                <input type="radio"
-                       name="payment_method"
-                       value="upi"
-                       disabled>
+                <input type="radio" value="upi" disabled>
 
                 <span class="payment-option-content">
-
-                    <span class="payment-option-title">
-                        Direct UPI
-                    </span>
-
+                    <span class="payment-option-title">Direct UPI</span>
                     <span class="payment-option-description">
-                        Direct UPI payment option
+                        Direct UPI payment option.
                     </span>
-
                 </span>
 
-                <span class="payment-status">
-                    Coming Soon
-                </span>
+                <span class="payment-status">Coming Soon</span>
 
             </label>
 
 
-            <!-- CARD DIRECT - COMING SOON -->
+            <!-- DIRECT CARD - COMING SOON -->
             <label class="payment-option disabled">
 
-                <input type="radio"
-                       name="payment_method"
-                       value="card"
-                       disabled>
+                <input type="radio" value="card" disabled>
 
                 <span class="payment-option-content">
-
                     <span class="payment-option-title">
                         Direct Card Payment
                     </span>
-
                     <span class="payment-option-description">
-                        Direct card payment option
+                        Direct card payment option.
                     </span>
-
                 </span>
 
-                <span class="payment-status">
-                    Coming Soon
-                </span>
+                <span class="payment-status">Coming Soon</span>
 
             </label>
 
@@ -722,7 +779,7 @@
     </form>
 
 
-    <!-- COUPON SECTION -->
+    <!-- COUPON -->
     <section class="payment-summary coupon-section">
 
         <h2>Apply Coupon</h2>
@@ -743,25 +800,18 @@
 
                 <div class="summary-row">
                     <span>You Saved</span>
-                    <strong>
-                        ₹{{ coupon_discount|floatformat:2 }}
-                    </strong>
+                    <strong>₹{{ coupon_discount|floatformat:2 }}</strong>
                 </div>
 
             </div>
 
             <form method="POST"
                   action="{% url 'checkout:remove_coupon' %}">
-
                 {% csrf_token %}
 
-                <button type="submit"
-                        class="coupon-remove-button">
-
+                <button type="submit" class="coupon-remove-button">
                     Remove Coupon
-
                 </button>
-
             </form>
 
         {% else %}
@@ -788,9 +838,7 @@
 
                     <button type="submit"
                             class="payment-continue-button">
-
                         Apply Coupon
-
                     </button>
 
                 </div>
@@ -807,19 +855,15 @@
 
         <a href="{% url 'checkout:address' %}"
            class="payment-back-link">
-
             <i class="fa-solid fa-arrow-left"></i>
             Back to Address
-
         </a>
 
         <button type="submit"
                 form="payment-selection-form"
                 class="payment-continue-button">
-
             Continue
             <i class="fa-solid fa-arrow-right"></i>
-
         </button>
 
     </div>

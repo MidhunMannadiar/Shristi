@@ -1,3 +1,4 @@
+
 from decimal import Decimal
 import json
 import logging
@@ -7,7 +8,9 @@ import razorpay
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Sum
 from django.http import JsonResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.urls import reverse
@@ -20,9 +23,17 @@ from products.models import Product, InventoryTransaction
 from orders.models import Order, OrderItem
 from coupons.models import Coupon
 
+from wallet.models import Wallet, WalletReservation
+from wallet.services import (
+    reserve_wallet,
+    consume_wallet_reservation,
+    release_wallet_reservation,
+)
+
 
 FREE_SHIPPING_THRESHOLD = Decimal("499.00")
 SHIPPING_CHARGE = Decimal("49.00")
+CENT = Decimal("0.01")
 
 logger = logging.getLogger(__name__)
 
@@ -49,8 +60,6 @@ def clear_direct_buy_checkout(request):
 
 
 def get_selected_cart_product_ids(request):
-    """Return unique selected cart product IDs from session."""
-
     selected_ids = request.session.get(
         "checkout_selected_products",
         []
@@ -68,7 +77,6 @@ def get_selected_cart_product_ids(request):
 
 
 def get_direct_buy_product(request):
-    """Return the product stored in the Buy Now session."""
 
     direct_buy = request.session.get("direct_buy_checkout")
 
@@ -84,7 +92,6 @@ def get_direct_buy_product(request):
 
 
 def direct_buy_return_url(request):
-    """Return the product page for direct checkout."""
 
     product = get_direct_buy_product(request)
 
@@ -98,11 +105,73 @@ def direct_buy_return_url(request):
 
 
 # ---------------------------------------------------------
+# WALLET HELPERS
+# ---------------------------------------------------------
+
+def get_wallet_available_balance(user):
+    """
+    Return the wallet balance excluding funds reserved
+    for other pending orders.
+    """
+
+    wallet = Wallet.objects.filter(user=user).first()
+
+    if not wallet:
+        return Decimal("0.00")
+
+    reserved_amount = (
+        WalletReservation.objects.filter(
+            wallet=wallet,
+            status=WalletReservation.Status.RESERVED
+        ).aggregate(
+            total=Sum("amount")
+        )["total"]
+        or Decimal("0.00")
+    )
+
+    return max(
+        wallet.balance - reserved_amount,
+        Decimal("0.00")
+    ).quantize(CENT)
+
+
+def get_wallet_for_user(user):
+    """Return the customer's wallet, creating it if necessary."""
+
+    wallet, _ = Wallet.objects.get_or_create(
+        user=user
+    )
+
+    return wallet
+
+
+def release_order_wallet_reservation(order):
+    """Release a pending reservation if one exists."""
+
+    try:
+        reservation = WalletReservation.objects.filter(
+            order=order
+        ).first()
+
+        if not reservation:
+            return
+
+        if reservation.status == WalletReservation.Status.RESERVED:
+            release_wallet_reservation(order)
+
+    except Exception:
+        logger.exception(
+            "Could not release wallet reservation for order %s",
+            order.order_id
+        )
+        raise
+
+
+# ---------------------------------------------------------
 # COUPON HELPERS
 # ---------------------------------------------------------
 
 def add_coupon_to_checkout_data(request, checkout_data):
-    """Add the applied coupon and discount to checkout totals."""
 
     data = dict(checkout_data)
 
@@ -119,6 +188,7 @@ def add_coupon_to_checkout_data(request, checkout_data):
     coupon = Coupon.objects.filter(id=coupon_id).first()
 
     if not coupon or not coupon.is_valid():
+
         request.session.pop("checkout_coupon_id", None)
 
         messages.warning(
@@ -129,6 +199,7 @@ def add_coupon_to_checkout_data(request, checkout_data):
         return data
 
     if data["product_total"] < coupon.min_order_amount:
+
         request.session.pop("checkout_coupon_id", None)
 
         messages.warning(
@@ -144,6 +215,7 @@ def add_coupon_to_checkout_data(request, checkout_data):
     )
 
     if coupon_discount <= 0:
+
         request.session.pop("checkout_coupon_id", None)
 
         messages.warning(
@@ -170,11 +242,7 @@ def add_coupon_to_checkout_data(request, checkout_data):
 def get_coupon_for_order(request, product_total):
     """
     Revalidate and lock the coupon during order placement.
-
     Must be called inside transaction.atomic().
-
-    Returns:
-        coupon, coupon_discount, is_valid
     """
 
     coupon_id = request.session.get("checkout_coupon_id")
@@ -184,7 +252,9 @@ def get_coupon_for_order(request, product_total):
 
     try:
         coupon_id = int(coupon_id)
+
     except (TypeError, ValueError):
+
         request.session.pop("checkout_coupon_id", None)
 
         messages.error(
@@ -203,6 +273,7 @@ def get_coupon_for_order(request, product_total):
     )
 
     if not coupon or not coupon.is_valid():
+
         request.session.pop("checkout_coupon_id", None)
 
         messages.error(
@@ -214,6 +285,7 @@ def get_coupon_for_order(request, product_total):
         return None, Decimal("0.00"), False
 
     if product_total < coupon.min_order_amount:
+
         request.session.pop("checkout_coupon_id", None)
 
         messages.error(
@@ -227,6 +299,7 @@ def get_coupon_for_order(request, product_total):
     coupon_discount = coupon.calculate_discount(product_total)
 
     if coupon_discount <= 0:
+
         request.session.pop("checkout_coupon_id", None)
 
         messages.error(
@@ -240,7 +313,6 @@ def get_coupon_for_order(request, product_total):
 
 
 def increase_coupon_usage(coupon):
-    """Increase coupon usage once after creating an order."""
 
     if not coupon:
         return
@@ -255,7 +327,6 @@ def increase_coupon_usage(coupon):
 
 @require_POST
 def buy_now(request, product_id):
-    """Start direct checkout without modifying the cart."""
 
     product = get_object_or_404(
         Product,
@@ -271,6 +342,7 @@ def buy_now(request, product_id):
             raise ValueError
 
     except (ValueError, TypeError):
+
         messages.error(
             request,
             "Please select a valid quantity."
@@ -282,6 +354,7 @@ def buy_now(request, product_id):
         )
 
     if product.stock <= 0:
+
         messages.warning(
             request,
             f"{product.name} is currently out of stock."
@@ -293,6 +366,7 @@ def buy_now(request, product_id):
         )
 
     if quantity > product.stock:
+
         messages.error(
             request,
             f"Only {product.stock} units of "
@@ -312,6 +386,7 @@ def buy_now(request, product_id):
     }
 
     if not request.user.is_authenticated:
+
         messages.info(
             request,
             "Please log in to continue with your purchase."
@@ -330,7 +405,6 @@ def buy_now(request, product_id):
 # ---------------------------------------------------------
 
 def get_direct_buy_data(request):
-    """Prepare checkout data for one Buy Now product."""
 
     direct_buy = request.session.get("direct_buy_checkout")
 
@@ -345,6 +419,7 @@ def get_direct_buy_data(request):
             raise ValueError
 
     except (ValueError, TypeError, AttributeError):
+
         clear_direct_buy_checkout(request)
         clear_checkout_selection(request)
 
@@ -368,6 +443,7 @@ def get_direct_buy_data(request):
     )
 
     if not product:
+
         clear_direct_buy_checkout(request)
         clear_checkout_selection(request)
 
@@ -379,6 +455,7 @@ def get_direct_buy_data(request):
         return None
 
     if product.stock <= 0:
+
         messages.warning(
             request,
             f"{product.name} is currently out of stock."
@@ -387,6 +464,7 @@ def get_direct_buy_data(request):
         return None
 
     if quantity > product.stock:
+
         messages.warning(
             request,
             f"Only {product.stock} units of "
@@ -415,15 +493,13 @@ def get_direct_buy_data(request):
 
     grand_total = product_total + shipping_charge
 
-    cart_items = [
-        {
-            "product": product,
-            "quantity": quantity,
-            "unit_price": unit_price,
-            "total_price": total_price,
-            "is_out_of_stock": False,
-        }
-    ]
+    cart_items = [{
+        "product": product,
+        "quantity": quantity,
+        "unit_price": unit_price,
+        "total_price": total_price,
+        "is_out_of_stock": False,
+    }]
 
     checkout_data = {
         "cart_items": cart_items,
@@ -448,10 +524,6 @@ def get_direct_buy_data(request):
 # ---------------------------------------------------------
 
 def get_checkout_data(request):
-    """
-    Prepare checkout data for selected cart products
-    or a direct Buy Now product.
-    """
 
     if request.session.get("direct_buy_checkout"):
         return get_direct_buy_data(request)
@@ -459,6 +531,7 @@ def get_checkout_data(request):
     selected_product_ids = get_selected_cart_product_ids(request)
 
     if not selected_product_ids:
+
         messages.warning(
             request,
             "Please select at least one product "
@@ -481,6 +554,7 @@ def get_checkout_data(request):
     )
 
     if len(selected_cart_items) != len(selected_product_ids):
+
         messages.warning(
             request,
             "Some selected products are no longer "
@@ -494,12 +568,14 @@ def get_checkout_data(request):
     cart_items = []
 
     for cart_item in selected_cart_items:
+
         product = cart_item.product
 
         if (
             not product.is_active
             or not product.category.is_active
         ):
+
             messages.warning(
                 request,
                 f"{product.name} is currently unavailable."
@@ -508,6 +584,7 @@ def get_checkout_data(request):
             return None
 
         if product.stock <= 0:
+
             messages.warning(
                 request,
                 f"{product.name} is currently out of stock."
@@ -516,6 +593,7 @@ def get_checkout_data(request):
             return None
 
         if cart_item.quantity > product.stock:
+
             messages.warning(
                 request,
                 f"Only {product.stock} units of "
@@ -536,10 +614,7 @@ def get_checkout_data(request):
         })
 
     product_total = sum(
-        (
-            item["total_price"]
-            for item in cart_items
-        ),
+        (item["total_price"] for item in cart_items),
         Decimal("0.00")
     )
 
@@ -588,9 +663,11 @@ def get_checkout_data(request):
 # ---------------------------------------------------------
 
 def redirect_if_cart_invalid(request):
+
     checkout_data = get_checkout_data(request)
 
     if checkout_data is None:
+
         if request.session.get("direct_buy_checkout"):
             return redirect(direct_buy_return_url(request))
 
@@ -605,6 +682,7 @@ def redirect_if_cart_invalid(request):
 
 @login_required(login_url="accounts:customer_login")
 def address_selection(request):
+
     checkout_data = redirect_if_cart_invalid(request)
 
     if not isinstance(checkout_data, dict):
@@ -618,6 +696,7 @@ def address_selection(request):
     )
 
     if request.method == "POST":
+
         address_id = request.POST.get("address_id")
 
         selected_address = addresses.filter(
@@ -625,6 +704,7 @@ def address_selection(request):
         ).first()
 
         if not selected_address:
+
             messages.error(
                 request,
                 "Please select a valid delivery address."
@@ -632,9 +712,7 @@ def address_selection(request):
 
             return redirect("checkout:address")
 
-        request.session["checkout_address_id"] = (
-            selected_address.id
-        )
+        request.session["checkout_address_id"] = selected_address.id
 
         request.session.pop(
             "checkout_payment_method",
@@ -652,6 +730,7 @@ def address_selection(request):
     ).first()
 
     if not selected_address:
+
         selected_address = addresses.filter(
             is_default=True
         ).first()
@@ -660,10 +739,13 @@ def address_selection(request):
         selected_address = addresses.first()
 
     if selected_address:
+
         request.session["checkout_address_id"] = (
             selected_address.id
         )
+
     else:
+
         request.session.pop("checkout_address_id", None)
         request.session.pop("checkout_payment_method", None)
 
@@ -684,6 +766,7 @@ def address_selection(request):
 
 @login_required(login_url="accounts:customer_login")
 def payment_selection(request):
+
     checkout_data = redirect_if_cart_invalid(request)
 
     if not isinstance(checkout_data, dict):
@@ -699,6 +782,7 @@ def payment_selection(request):
     ).first()
 
     if not selected_address:
+
         messages.warning(
             request,
             "Please select a delivery address first."
@@ -706,18 +790,38 @@ def payment_selection(request):
 
         return redirect("checkout:address")
 
+    wallet_balance = get_wallet_available_balance(
+        request.user
+    )
+
     if request.method == "POST":
+
         payment_method = request.POST.get("payment_method")
 
         allowed_methods = {
             Order.PaymentMethod.CASH_ON_DELIVERY,
             Order.PaymentMethod.RAZORPAY,
+            Order.PaymentMethod.WALLET,
         }
 
         if payment_method not in allowed_methods:
+
             messages.error(
                 request,
                 "Please select a valid payment method."
+            )
+
+            return redirect("checkout:payment")
+
+        if (
+            payment_method == Order.PaymentMethod.WALLET
+            and wallet_balance <= 0
+        ):
+
+            messages.error(
+                request,
+                "Your wallet balance is insufficient. "
+                "Please choose Razorpay or Cash on Delivery."
             )
 
             return redirect("checkout:payment")
@@ -736,6 +840,7 @@ def payment_selection(request):
             "selected_payment_method": request.session.get(
                 "checkout_payment_method"
             ),
+            "wallet_balance": wallet_balance,
             **checkout_data,
         }
     )
@@ -748,6 +853,7 @@ def payment_selection(request):
 @login_required(login_url="accounts:customer_login")
 @require_POST
 def apply_coupon(request):
+
     checkout_data = redirect_if_cart_invalid(request)
 
     if not isinstance(checkout_data, dict):
@@ -756,6 +862,7 @@ def apply_coupon(request):
     code = request.POST.get("coupon_code", "").strip()
 
     if not code:
+
         messages.error(
             request,
             "Please enter a coupon code."
@@ -768,6 +875,7 @@ def apply_coupon(request):
     ).first()
 
     if not coupon or not coupon.is_valid():
+
         messages.error(
             request,
             "Invalid or expired coupon code."
@@ -776,6 +884,7 @@ def apply_coupon(request):
         return redirect("checkout:payment")
 
     if checkout_data["product_total"] < coupon.min_order_amount:
+
         messages.error(
             request,
             f"This coupon requires a minimum product "
@@ -789,6 +898,7 @@ def apply_coupon(request):
     )
 
     if coupon_discount <= 0:
+
         messages.error(
             request,
             "This coupon cannot be applied to your order."
@@ -814,6 +924,7 @@ def apply_coupon(request):
 @login_required(login_url="accounts:customer_login")
 @require_POST
 def remove_coupon(request):
+
     request.session.pop("checkout_coupon_id", None)
 
     messages.info(
@@ -825,174 +936,209 @@ def remove_coupon(request):
 
 
 # ---------------------------------------------------------
-# DIRECT BUY ORDER PLACEMENT — CASH ON DELIVERY
+# RAZORPAY HELPERS
 # ---------------------------------------------------------
 
-def place_direct_buy_order(request):
-    """Place an order for the product in the Buy Now session."""
+def get_razorpay_client():
 
-    direct_buy = request.session.get("direct_buy_checkout")
+    key_id = getattr(settings, "RAZORPAY_KEY_ID", "")
+    key_secret = getattr(settings, "RAZORPAY_KEY_SECRET", "")
 
-    if not direct_buy:
-        messages.warning(
-            request,
-            "Your direct checkout session has expired."
+    if not key_id or not key_secret:
+
+        raise RuntimeError(
+            "Razorpay API credentials are not configured."
         )
 
-        return redirect("cart:cart_detail")
-
-    try:
-        product_id = int(direct_buy.get("product_id"))
-        quantity = int(direct_buy.get("quantity"))
-
-        if quantity < 1:
-            raise ValueError
-
-    except (ValueError, TypeError, AttributeError):
-        clear_direct_buy_checkout(request)
-        clear_checkout_selection(request)
-
-        messages.error(
-            request,
-            "Your direct checkout session is invalid."
-        )
-
-        return redirect("storefront:shop")
-
-    selected_address_id = request.session.get(
-        "checkout_address_id"
+    return razorpay.Client(
+        auth=(key_id, key_secret)
     )
 
-    if (
-        request.session.get("checkout_payment_method")
-        != Order.PaymentMethod.CASH_ON_DELIVERY
-    ):
-        messages.warning(
-            request,
-            "Please select Cash on Delivery to continue."
-        )
 
-        return redirect("checkout:payment")
+def get_razorpay_due_amount(order):
 
-    try:
-        with transaction.atomic():
+    return (
+        order.grand_total - order.wallet_amount_used
+    ).quantize(CENT)
 
-            product = (
+
+def razorpay_checkout_context(order):
+
+    due_amount = get_razorpay_due_amount(order)
+
+    amount_paise = int(
+        (due_amount * Decimal("100")).quantize(Decimal("1"))
+    )
+
+    return {
+        "razorpay_key_id": settings.RAZORPAY_KEY_ID,
+        "razorpay_order_id": order.razorpay_order_id,
+        "razorpay_amount": amount_paise,
+        "razorpay_currency": "INR",
+        "razorpay_verify_url": reverse(
+            "checkout:razorpay_verify"
+        ),
+        "razorpay_success_url": reverse(
+            "checkout:order_success",
+            kwargs={"order_id": order.order_id}
+        ),
+        "razorpay_order": order,
+        "open_razorpay_checkout": True,
+        "razorpay_due_amount": due_amount,
+    }
+
+
+# ---------------------------------------------------------
+# CREATE LOCAL PENDING ORDER
+# ---------------------------------------------------------
+
+def create_pending_order(
+    request,
+    checkout_data,
+    delivery_address,
+    payment_method,
+    wallet_amount_used=Decimal("0.00"),
+):
+    """
+    Create a pending order and order items.
+
+    No stock is deducted here.
+    No coupon usage is increased here.
+    """
+
+    with transaction.atomic():
+
+        products = {
+            product.id: product
+            for product in (
                 Product.objects
                 .select_for_update()
                 .select_related("category")
                 .filter(
-                    id=product_id,
-                    is_active=True,
-                    category__is_active=True
+                    id__in=[
+                        item["product"].id
+                        for item in checkout_data["cart_items"]
+                    ]
                 )
-                .first()
+                .order_by("id")
+            )
+        }
+
+        order_items_data = []
+
+        original_total = Decimal("0.00")
+        product_total = Decimal("0.00")
+        discount_total = Decimal("0.00")
+
+        for item in checkout_data["cart_items"]:
+
+            product = products.get(item["product"].id)
+            quantity = int(item["quantity"])
+
+            if (
+                not product
+                or not product.is_active
+                or not product.category.is_active
+                or quantity < 1
+                or product.stock < quantity
+            ):
+
+                raise ValueError(
+                    f"{item['product'].name} is no longer "
+                    "available in the requested quantity."
+                )
+
+            original_total += (
+                product.original_price * quantity
             )
 
-            if not product:
-                clear_direct_buy_checkout(request)
-                clear_checkout_selection(request)
+            product_total += (
+                product.selling_price * quantity
+            )
 
-                messages.error(
-                    request,
-                    "This product is no longer available."
-                )
-
-                return redirect("storefront:shop")
-
-            if product.stock <= 0 or quantity > product.stock:
-                available_stock = product.stock
-
-                clear_direct_buy_checkout(request)
-                clear_checkout_selection(request)
-
-                messages.warning(
-                    request,
-                    f"Only {available_stock} units of "
-                    f"{product.name} are currently available."
-                )
-
-                return redirect(
-                    "storefront:product_detail",
-                    slug=product.slug
-                )
-
-            delivery_address = Address.objects.filter(
-                id=selected_address_id,
-                user=request.user
-            ).first()
-
-            if not delivery_address:
-                messages.warning(
-                    request,
-                    "Please select a delivery address again."
-                )
-
-                return redirect("checkout:address")
-
-            original_total = product.original_price * quantity
-            product_total = product.selling_price * quantity
-
-            discount_total = (
+            discount_total += (
                 max(
-                    product.original_price - product.selling_price,
+                    product.original_price
+                    - product.selling_price,
                     Decimal("0.00")
                 )
                 * quantity
             )
 
-            shipping_charge = (
-                Decimal("0.00")
-                if product_total >= FREE_SHIPPING_THRESHOLD
-                else SHIPPING_CHARGE
+            order_items_data.append(
+                (product, quantity)
             )
 
-            coupon, coupon_discount, coupon_valid = (
-                get_coupon_for_order(
-                    request,
-                    product_total
-                )
-            )
+        shipping_charge = (
+            Decimal("0.00")
+            if product_total >= FREE_SHIPPING_THRESHOLD
+            else SHIPPING_CHARGE
+        )
 
-            if not coupon_valid:
-                return redirect("checkout:payment")
-
-            grand_total = (
+        coupon, coupon_discount, coupon_valid = (
+            get_coupon_for_order(
+                request,
                 product_total
-                - coupon_discount
-                + shipping_charge
+            )
+        )
+
+        if not coupon_valid:
+
+            raise ValueError(
+                "Your coupon is no longer valid. "
+                "Please review checkout."
             )
 
-            order = Order.objects.create(
-                user=request.user,
+        grand_total = (
+            product_total
+            - coupon_discount
+            + shipping_charge
+        ).quantize(CENT)
 
-                full_name=delivery_address.full_name,
-                phone_number=delivery_address.phone_number,
-                address_line=delivery_address.address_line,
-                landmark=delivery_address.landmark,
-                city=delivery_address.city,
-                state=delivery_address.state,
-                pincode=delivery_address.pincode,
+        wallet_amount_used = Decimal(
+            wallet_amount_used
+        ).quantize(CENT)
 
-                original_total=original_total,
-                discount_total=discount_total,
-                product_total=product_total,
-                shipping_charge=shipping_charge,
-                grand_total=grand_total,
+        if (
+            wallet_amount_used < 0
+            or wallet_amount_used > grand_total
+        ):
 
-                coupon=coupon,
-                coupon_code=coupon.code if coupon else "",
-                coupon_discount=coupon_discount,
-
-                payment_method=Order.PaymentMethod.CASH_ON_DELIVERY,
-                payment_status=Order.PaymentStatus.PENDING,
-                status=Order.OrderStatus.PENDING,
+            raise ValueError(
+                "Invalid wallet payment amount."
             )
 
-            stock_before = product.stock
-            stock_after = stock_before - quantity
+        order = Order.objects.create(
+            user=request.user,
 
-            order_item = OrderItem.objects.create(
+            full_name=delivery_address.full_name,
+            phone_number=delivery_address.phone_number,
+            address_line=delivery_address.address_line,
+            landmark=delivery_address.landmark,
+            city=delivery_address.city,
+            state=delivery_address.state,
+            pincode=delivery_address.pincode,
+
+            original_total=original_total,
+            discount_total=discount_total,
+            product_total=product_total,
+            shipping_charge=shipping_charge,
+            grand_total=grand_total,
+
+            wallet_amount_used=wallet_amount_used,
+
+            coupon=coupon,
+            coupon_code=coupon.code if coupon else "",
+            coupon_discount=coupon_discount,
+
+            payment_method=payment_method,
+            payment_status=Order.PaymentStatus.PENDING,
+            status=Order.OrderStatus.PENDING,
+        )
+
+        for product, quantity in order_items_data:
+
+            OrderItem.objects.create(
                 order=order,
                 product=product,
 
@@ -1011,109 +1157,170 @@ def place_direct_buy_order(request):
                 quantity=quantity,
             )
 
-            product.stock = stock_after
-            product.save(
-                update_fields=["stock", "updated_at"]
-            )
-
-            InventoryTransaction.objects.create(
-                product=product,
-                order=order,
-                order_item=order_item,
-
-                transaction_type=(
-                    InventoryTransaction
-                    .TransactionType
-                    .ORDER_PLACED
-                ),
-
-                quantity=quantity,
-                stock_before=stock_before,
-                stock_after=stock_after,
-
-                note=(
-                    f"Stock deducted for direct Buy Now "
-                    f"order {order.order_id}"
-                ),
-
-                created_by=request.user,
-            )
-
-            increase_coupon_usage(coupon)
-
-    except Exception:
-        logger.exception(
-            "Unexpected error while placing a direct Shristi order"
-        )
-
-        messages.error(
-            request,
-            "We couldn't place your order. Please try again."
-        )
-
-        return redirect("checkout:confirm")
-
-    clear_direct_buy_checkout(request)
-    clear_checkout_selection(request)
-
-    messages.success(
-        request,
-        "Your order has been placed successfully!"
-    )
-
-    return redirect(
-        "checkout:order_success",
-        order_id=order.order_id
-    )
+    return order
 
 
 # ---------------------------------------------------------
-# RAZORPAY HELPERS
+# FINALIZE A PAID ORDER
 # ---------------------------------------------------------
 
-def get_razorpay_client():
-    """Create a Razorpay client using server-side credentials."""
 
-    key_id = getattr(settings, "RAZORPAY_KEY_ID", "")
-    key_secret = getattr(settings, "RAZORPAY_KEY_SECRET", "")
+def finalize_paid_order(order, user, cart_source=False):
+    """
+    Finalize an order after successful payment.
 
-    if not key_id or not key_secret:
-        raise RuntimeError(
-            "Razorpay API credentials are not configured."
+    - Validate stock.
+    - Consume wallet reservation.
+    - Deduct inventory.
+    - Update coupon usage.
+    - Remove purchased cart items.
+    - Mark order as paid and confirmed.
+
+    Must be called inside transaction.atomic().
+    """
+
+    locked_order = (
+        Order.objects
+        .select_for_update()
+        .get(
+            id=order.id,
+            user=user
         )
-
-    return razorpay.Client(
-        auth=(key_id, key_secret)
     )
 
+    # Prevent duplicate finalization.
+    if locked_order.payment_status == Order.PaymentStatus.PAID:
+        return locked_order, False
 
-def razorpay_checkout_context(order):
-    """Return the public data required by Razorpay Checkout.js."""
-
-    amount_paise = int(
-        (order.grand_total * Decimal("100")).quantize(Decimal("1"))
+    order_items = list(
+        locked_order.items.all()
     )
 
-    return {
-        "razorpay_key_id": settings.RAZORPAY_KEY_ID,
-        "razorpay_order_id": order.razorpay_order_id,
-        # Pass this to Checkout.js as well as the Order API. The
-        # Checkout.js value also covers an existing pending order
-        # that this application reuses on a retry.
-     
-        "razorpay_amount": amount_paise,
-        "razorpay_currency": "INR",
-        "razorpay_verify_url": reverse(
-            "checkout:razorpay_verify"
-        ),
-        "razorpay_success_url": reverse(
-            "checkout:order_success",
-            kwargs={"order_id": order.order_id}
-        ),
-        "razorpay_order": order,
-        "open_razorpay_checkout": True,
+    product_ids = sorted({
+        item.product_id
+        for item in order_items
+    })
+
+    locked_products = {
+        product.id: product
+        for product in (
+            Product.objects
+            .select_for_update()
+            .filter(id__in=product_ids)
+            .order_by("id")
+        )
     }
 
+    # -----------------------------------------------------
+    # VALIDATE ALL PRODUCTS BEFORE CHANGING ANYTHING
+    # -----------------------------------------------------
+
+    for order_item in order_items:
+
+        product = locked_products.get(
+            order_item.product_id
+        )
+
+        if (
+            not product
+            or product.stock < order_item.quantity
+        ):
+            return locked_order, True
+
+    # -----------------------------------------------------
+    # CONSUME WALLET RESERVATION
+    # -----------------------------------------------------
+
+    if locked_order.wallet_amount_used > 0:
+
+        consume_wallet_reservation(
+            locked_order
+        )
+
+    # -----------------------------------------------------
+    # DEDUCT INVENTORY
+    # -----------------------------------------------------
+
+    for order_item in order_items:
+
+        product = locked_products[
+            order_item.product_id
+        ]
+
+        stock_before = product.stock
+        stock_after = stock_before - order_item.quantity
+
+        product.stock = stock_after
+
+        product.save(
+            update_fields=[
+                "stock",
+                "updated_at"
+            ]
+        )
+
+        InventoryTransaction.objects.create(
+            product=product,
+            order=locked_order,
+            order_item=order_item,
+
+            transaction_type=(
+                InventoryTransaction
+                .TransactionType
+                .ORDER_PLACED
+            ),
+
+            quantity=order_item.quantity,
+            stock_before=stock_before,
+            stock_after=stock_after,
+
+            note=(
+                f"Stock deducted after successful payment "
+                f"for order {locked_order.order_id}"
+            ),
+
+            created_by=user,
+        )
+
+    # -----------------------------------------------------
+    # UPDATE ORDER STATUS
+    # -----------------------------------------------------
+
+    locked_order.status = Order.OrderStatus.CONFIRMED
+    locked_order.payment_status = Order.PaymentStatus.PAID
+
+    locked_order.save(
+        update_fields=[
+            "status",
+            "payment_status",
+            "updated_at"
+        ]
+    )
+
+    # -----------------------------------------------------
+    # UPDATE COUPON USAGE
+    # -----------------------------------------------------
+
+    increase_coupon_usage(
+        locked_order.coupon
+    )
+
+    # -----------------------------------------------------
+    # REMOVE PURCHASED CART ITEMS
+    # -----------------------------------------------------
+
+    if cart_source:
+
+        CartItem.objects.filter(
+            user=user,
+            product_id__in=product_ids
+        ).delete()
+
+    return locked_order, False
+
+# ---------------------------------------------------------
+# CREATE OR GET RAZORPAY ORDER
+# ---------------------------------------------------------
 
 def create_or_get_razorpay_order(
     request,
@@ -1121,10 +1328,11 @@ def create_or_get_razorpay_order(
     delivery_address
 ):
     """
-    Create a local pending order and its Razorpay gateway order.
+    Create a Razorpay order for either:
+    1. Full Razorpay payment.
+    2. Wallet + Razorpay payment.
 
-    Stock, cart rows and coupon usage are not changed here.
-    They are changed only after successful payment verification.
+    Wallet funds are reserved, not deducted.
     """
 
     pending_id = request.session.get(
@@ -1134,167 +1342,99 @@ def create_or_get_razorpay_order(
     order = None
 
     if pending_id:
+
         order = Order.objects.filter(
             id=pending_id,
             user=request.user,
-            payment_method=Order.PaymentMethod.RAZORPAY,
+            payment_method__in=[
+                Order.PaymentMethod.RAZORPAY,
+                Order.PaymentMethod.WALLET_RAZORPAY,
+            ],
             payment_status=Order.PaymentStatus.PENDING,
         ).first()
 
     if order is None:
-        is_direct_buy = bool(
-            request.session.get("direct_buy_checkout")
+
+        selected_method = request.session.get(
+            "checkout_payment_method"
         )
 
-        with transaction.atomic():
+        wallet_amount_used = Decimal("0.00")
 
-            products = {
-                product.id: product
-                for product in (
-                    Product.objects
-                    .select_for_update()
-                    .select_related("category")
-                    .filter(
-                        id__in=[
-                            item["product"].id
-                            for item in checkout_data["cart_items"]
-                        ]
-                    )
-                    .order_by("id")
-                )
-            }
+        if selected_method == Order.PaymentMethod.WALLET:
 
-            order_items_data = []
-
-            original_total = Decimal("0.00")
-            product_total = Decimal("0.00")
-            discount_total = Decimal("0.00")
-
-            for item in checkout_data["cart_items"]:
-
-                product = products.get(
-                    item["product"].id
-                )
-
-                quantity = int(item["quantity"])
-
-                if (
-                    not product
-                    or not product.is_active
-                    or not product.category.is_active
-                    or quantity < 1
-                    or product.stock < quantity
-                ):
-                    raise ValueError(
-                        f"{item['product'].name} is no longer "
-                        "available in the requested quantity."
-                    )
-
-                original_total += (
-                    product.original_price * quantity
-                )
-
-                product_total += (
-                    product.selling_price * quantity
-                )
-
-                discount_total += (
-                    max(
-                        product.original_price
-                        - product.selling_price,
-                        Decimal("0.00")
-                    )
-                    * quantity
-                )
-
-                order_items_data.append(
-                    (product, quantity)
-                )
-
-            shipping_charge = (
-                Decimal("0.00")
-                if product_total >= FREE_SHIPPING_THRESHOLD
-                else SHIPPING_CHARGE
+            available_balance = get_wallet_available_balance(
+                request.user
             )
 
-            coupon, coupon_discount, coupon_valid = (
-                get_coupon_for_order(
-                    request,
-                    product_total
-                )
-            )
+            if available_balance <= 0:
 
-            if not coupon_valid:
                 raise ValueError(
-                    "Your coupon is no longer valid. "
-                    "Please review checkout."
+                    "Your wallet balance is insufficient."
                 )
 
-            grand_total = (
-                product_total
-                - coupon_discount
-                + shipping_charge
-            )
+            wallet_amount_used = min(
+                available_balance,
+                checkout_data["grand_total"]
+            ).quantize(CENT)
 
-            order = Order.objects.create(
-                user=request.user,
+            if wallet_amount_used >= checkout_data["grand_total"]:
 
-                full_name=delivery_address.full_name,
-                phone_number=delivery_address.phone_number,
-                address_line=delivery_address.address_line,
-                landmark=delivery_address.landmark,
-                city=delivery_address.city,
-                state=delivery_address.state,
-                pincode=delivery_address.pincode,
-
-                original_total=original_total,
-                discount_total=discount_total,
-                product_total=product_total,
-                shipping_charge=shipping_charge,
-                grand_total=grand_total,
-
-                coupon=coupon,
-                coupon_code=coupon.code if coupon else "",
-                coupon_discount=coupon_discount,
-
-                payment_method=Order.PaymentMethod.RAZORPAY,
-                payment_status=Order.PaymentStatus.PENDING,
-                status=Order.OrderStatus.PENDING,
-            )
-
-            for product, quantity in order_items_data:
-
-                OrderItem.objects.create(
-                    order=order,
-                    product=product,
-
-                    product_name=product.name,
-                    product_sku=product.sku,
-                    product_description=product.description,
-
-                    product_image=(
-                        product.main_image.name
-                        if product.main_image
-                        else ""
-                    ),
-
-                    original_price=product.original_price,
-                    selling_price=product.selling_price,
-                    quantity=quantity,
+                raise ValueError(
+                    "Your wallet balance is sufficient "
+                    "for full payment. Please use wallet payment."
                 )
+
+            actual_payment_method = (
+                Order.PaymentMethod.WALLET_RAZORPAY
+            )
+
+        else:
+
+            actual_payment_method = (
+                Order.PaymentMethod.RAZORPAY
+            )
+
+        order = create_pending_order(
+            request=request,
+            checkout_data=checkout_data,
+            delivery_address=delivery_address,
+            payment_method=actual_payment_method,
+            wallet_amount_used=wallet_amount_used,
+        )
+
+        if wallet_amount_used > 0:
+
+            wallet = get_wallet_for_user(request.user)
+
+            reserve_wallet(
+                wallet_id=wallet.id,
+                order=order,
+                amount=wallet_amount_used
+            )
 
         request.session["razorpay_pending_order_id"] = order.id
 
         request.session["razorpay_pending_source"] = (
-            "buy_now" if is_direct_buy else "cart"
+            "buy_now"
+            if request.session.get("direct_buy_checkout")
+            else "cart"
         )
 
-    # Reuse the existing Razorpay order when the customer retries.
+    # Create the Razorpay order for the remaining amount.
 
     if not order.razorpay_order_id:
 
+        due_amount = get_razorpay_due_amount(order)
+
+        if due_amount <= 0:
+
+            raise ValueError(
+                "Invalid Razorpay payment amount."
+            )
+
         amount_paise = int(
-            (order.grand_total * Decimal("100")).quantize(
+            (due_amount * Decimal("100")).quantize(
                 Decimal("1")
             )
         )
@@ -1310,11 +1450,6 @@ def create_or_get_razorpay_order(
             },
         }
 
-        # Apply the custom payment-method configuration to new Razorpay
-        # orders. The same ID is also passed to Checkout.js below so that
-        # it applies when an existing pending order is reused.
-
-
         gateway_order = get_razorpay_client().order.create(
             gateway_order_data
         )
@@ -1326,30 +1461,31 @@ def create_or_get_razorpay_order(
         )
 
     return order
+
+
 # ---------------------------------------------------------
 # RAZORPAY PAYMENT VERIFICATION
 # ---------------------------------------------------------
 
+
 @login_required(login_url="accounts:customer_login")
 @require_POST
 def razorpay_verify_payment(request):
-    """
-    Verify Razorpay signature and payment details.
-    Capture authorised payments when required.
-    Process the order only once after successful capture.
-    """
 
     try:
-        # -------------------------------------------------
-        # 1. SAFELY READ THE REQUEST
-        # -------------------------------------------------
+
+        # ---------------------------------------------
+        # READ REQUEST
+        # ---------------------------------------------
 
         try:
+
             payload = json.loads(
                 request.body.decode("utf-8")
             )
 
         except (json.JSONDecodeError, UnicodeDecodeError):
+
             return JsonResponse(
                 {
                     "success": False,
@@ -1359,6 +1495,7 @@ def razorpay_verify_payment(request):
             )
 
         if not isinstance(payload, dict):
+
             return JsonResponse(
                 {
                     "success": False,
@@ -1376,6 +1513,7 @@ def razorpay_verify_payment(request):
             gateway_order_id,
             signature
         ]):
+
             return JsonResponse(
                 {
                     "success": False,
@@ -1386,9 +1524,9 @@ def razorpay_verify_payment(request):
                 status=400
             )
 
-        # -------------------------------------------------
-        # 2. FIND THE PENDING ORDER
-        # -------------------------------------------------
+        # ---------------------------------------------
+        # FIND ORDER
+        # ---------------------------------------------
 
         pending_id = request.session.get(
             "razorpay_pending_order_id"
@@ -1397,10 +1535,14 @@ def razorpay_verify_payment(request):
         order = Order.objects.filter(
             id=pending_id,
             user=request.user,
-            payment_method=Order.PaymentMethod.RAZORPAY,
+            payment_method__in=[
+                Order.PaymentMethod.RAZORPAY,
+                Order.PaymentMethod.WALLET_RAZORPAY,
+            ],
         ).first()
 
         if not order:
+
             return JsonResponse(
                 {
                     "success": False,
@@ -1412,11 +1554,12 @@ def razorpay_verify_payment(request):
                 status=404
             )
 
-        # -------------------------------------------------
-        # 3. IDEMPOTENCY CHECK
-        # -------------------------------------------------
+        # ---------------------------------------------
+        # IDEMPOTENCY
+        # ---------------------------------------------
 
         if order.payment_status == Order.PaymentStatus.PAID:
+
             return JsonResponse({
                 "success": True,
                 "redirect_url": reverse(
@@ -1426,6 +1569,7 @@ def razorpay_verify_payment(request):
             })
 
         if gateway_order_id != order.razorpay_order_id:
+
             return JsonResponse(
                 {
                     "success": False,
@@ -1437,9 +1581,9 @@ def razorpay_verify_payment(request):
                 status=400
             )
 
-        # -------------------------------------------------
-        # 4. VERIFY RAZORPAY SIGNATURE
-        # -------------------------------------------------
+        # ---------------------------------------------
+        # VERIFY SIGNATURE
+        # ---------------------------------------------
 
         client = get_razorpay_client()
 
@@ -1449,15 +1593,16 @@ def razorpay_verify_payment(request):
             "razorpay_signature": signature,
         })
 
-        # -------------------------------------------------
-        # 5. FETCH PAYMENT FROM RAZORPAY
-        # -------------------------------------------------
+        # ---------------------------------------------
+        # FETCH PAYMENT
+        # ---------------------------------------------
 
         payment = client.payment.fetch(payment_id)
 
         expected_amount = int(
             (
-                order.grand_total * Decimal("100")
+                get_razorpay_due_amount(order)
+                * Decimal("100")
             ).quantize(Decimal("1"))
         )
 
@@ -1467,12 +1612,12 @@ def razorpay_verify_payment(request):
             or int(payment.get("amount", 0)) != expected_amount
             or payment.get("currency") != "INR"
         ):
+
             return JsonResponse(
                 {
                     "success": False,
                     "message": (
-                        "Payment details do not match your order. "
-                        "Please contact support."
+                        "Payment details do not match your order."
                     ),
                 },
                 status=400
@@ -1480,13 +1625,14 @@ def razorpay_verify_payment(request):
 
         payment_status = payment.get("status")
 
-        # -------------------------------------------------
-        # 6. CAPTURE AUTHORISED PAYMENT IF REQUIRED
-        # -------------------------------------------------
+        # ---------------------------------------------
+        # CAPTURE AUTHORISED PAYMENT
+        # ---------------------------------------------
 
         if payment_status == "authorized":
 
             try:
+
                 client.payment.capture(
                     payment_id,
                     {
@@ -1496,6 +1642,7 @@ def razorpay_verify_payment(request):
                 )
 
             except Exception:
+
                 logger.warning(
                     "Razorpay capture request returned an error "
                     "for payment %s. Checking payment status again.",
@@ -1503,36 +1650,32 @@ def razorpay_verify_payment(request):
                     exc_info=True,
                 )
 
-            # Fetch again because the capture request might have
-            # succeeded even if its response was lost.
-
             payment = client.payment.fetch(payment_id)
             payment_status = payment.get("status")
 
-        # -------------------------------------------------
-        # 7. ONLY CONTINUE AFTER CAPTURE
-        # -------------------------------------------------
-
         if payment_status != "captured":
+
             return JsonResponse(
                 {
                     "success": False,
                     "message": (
                         "Your payment has not been captured yet. "
-                        "Please wait and retry. If money was deducted, "
-                        "check your payment status before trying again."
+                        "Please check your payment status before retrying."
                     ),
                 },
                 status=409
             )
 
-        # Verify the captured payment again.
+        # ---------------------------------------------
+        # VERIFY CAPTURED PAYMENT AGAIN
+        # ---------------------------------------------
 
         if (
             payment.get("order_id") != order.razorpay_order_id
             or int(payment.get("amount", 0)) != expected_amount
             or payment.get("currency") != "INR"
         ):
+
             return JsonResponse(
                 {
                     "success": False,
@@ -1544,11 +1687,15 @@ def razorpay_verify_payment(request):
                 status=400
             )
 
-        # -------------------------------------------------
-        # 8. PROCESS ORDER INSIDE DATABASE TRANSACTION
-        # -------------------------------------------------
+        # ---------------------------------------------
+        # PROCESS PAID ORDER
+        # ---------------------------------------------
 
         stock_issue = False
+
+        cart_source = (
+            request.session.get("razorpay_pending_source") == "cart"
+        )
 
         with transaction.atomic():
 
@@ -1557,179 +1704,90 @@ def razorpay_verify_payment(request):
                 .select_for_update()
                 .get(
                     id=order.id,
-                    user=request.user,
+                    user=request.user
                 )
             )
 
-            # Another request may have processed this order
-            # while this request was verifying the payment.
+            if locked_order.payment_status != Order.PaymentStatus.PAID:
 
-            if (
-                locked_order.payment_status
-                != Order.PaymentStatus.PAID
-            ):
-
-                order_items = list(
-                    locked_order.items.all()
-                )
-
-                product_ids = sorted({
-                    item.product_id
-                    for item in order_items
-                })
-
-                locked_products = {
-                    product.id: product
-                    for product in (
-                        Product.objects
-                        .select_for_update()
-                        .filter(id__in=product_ids)
-                        .order_by("id")
-                    )
-                }
-
-                # Check every product before deducting any stock.
-
-                for order_item in order_items:
-
-                    product = locked_products.get(
-                        order_item.product_id
-                    )
-
-                    if (
-                        not product
-                        or product.stock < order_item.quantity
-                    ):
-                        stock_issue = True
-                        break
-
-                # Payment is already captured.
-                # Save its details even if stock is unavailable.
+                # Save Razorpay details first.
+                # Do NOT mark the order as PAID here.
 
                 locked_order.razorpay_payment_id = payment_id
                 locked_order.razorpay_signature = signature
-
-                locked_order.payment_status = (
-                    Order.PaymentStatus.PAID
-                )
-
-                if not stock_issue:
-
-                    # Deduct stock only after all products
-                    # pass the availability check.
-
-                    for order_item in order_items:
-
-                        product = locked_products[
-                            order_item.product_id
-                        ]
-
-                        stock_before = product.stock
-
-                        stock_after = (
-                            stock_before - order_item.quantity
-                        )
-
-                        product.stock = stock_after
-
-                        product.save(
-                            update_fields=[
-                                "stock",
-                                "updated_at"
-                            ]
-                        )
-
-                        InventoryTransaction.objects.create(
-                            product=product,
-                            order=locked_order,
-                            order_item=order_item,
-
-                            transaction_type=(
-                                InventoryTransaction
-                                .TransactionType
-                                .ORDER_PLACED
-                            ),
-
-                            quantity=order_item.quantity,
-                            stock_before=stock_before,
-                            stock_after=stock_after,
-
-                            note=(
-                                "Stock deducted after captured "
-                                f"Razorpay payment for order "
-                                f"{locked_order.order_id}"
-                            ),
-
-                            created_by=request.user,
-                        )
-
-                    locked_order.status = (
-                        Order.OrderStatus.CONFIRMED
-                    )
-
-                    increase_coupon_usage(
-                        locked_order.coupon
-                    )
-
-                    # Remove only the products purchased
-                    # from the selected cart checkout.
-
-                    if (
-                        request.session.get(
-                            "razorpay_pending_source"
-                        ) == "cart"
-                    ):
-                        CartItem.objects.filter(
-                            user=request.user,
-                            product_id__in=product_ids,
-                        ).delete()
-
-                else:
-                    # Payment was captured, but stock is unavailable.
-                    # Do not deduct partial stock or increase coupon usage.
-                    # This order requires manual resolution/refund.
-
-                    logger.critical(
-                        "Captured Razorpay payment %s for order %s "
-                        "but stock is insufficient. Manual resolution "
-                        "or refund is required.",
-                        payment_id,
-                        locked_order.order_id,
-                    )
 
                 locked_order.save(
                     update_fields=[
                         "razorpay_payment_id",
                         "razorpay_signature",
-                        "payment_status",
-                        "status",
                         "updated_at",
                     ]
                 )
 
-        # -------------------------------------------------
-        # 9. CLEAR CHECKOUT SESSION
-        # -------------------------------------------------
+                # This function now consumes the wallet reservation
+                # before marking the order as PAID.
 
-        if (
-            request.session.get(
-                "razorpay_pending_source"
-            ) == "buy_now"
-        ):
+                locked_order, stock_issue = finalize_paid_order(
+                    locked_order,
+                    request.user,
+                    cart_source=cart_source
+                )
+
+                if stock_issue:
+
+                    # Payment was captured, but inventory is unavailable.
+                    # Mark payment as received for manual resolution.
+                    # Do not consume the wallet reservation.
+
+                    locked_order.payment_status = (
+                        Order.PaymentStatus.PAID
+                    )
+
+                    locked_order.save(
+                        update_fields=[
+                            "payment_status",
+                            "updated_at"
+                        ]
+                    )
+
+                    release_order_wallet_reservation(
+                        locked_order
+                    )
+
+                    logger.critical(
+                        "Captured Razorpay payment %s for order %s "
+                        "but stock is insufficient. Manual refund "
+                        "or resolution is required.",
+                        payment_id,
+                        locked_order.order_id,
+                    )
+
+        # ---------------------------------------------
+        # CLEAR SESSION
+        # ---------------------------------------------
+
+        pending_source = request.session.get(
+            "razorpay_pending_source"
+        )
+
+        if pending_source == "buy_now":
             clear_direct_buy_checkout(request)
 
         clear_checkout_selection(request)
 
         if stock_issue:
-            logger.critical(
-                "Customer must be contacted for captured payment "
-                "with unavailable stock. Order: %s",
-                order.order_id,
-            )
 
-        # -------------------------------------------------
-        # 10. RETURN SUCCESS RESPONSE
-        # -------------------------------------------------
+            return JsonResponse({
+                "success": True,
+                "redirect_url": reverse(
+                    "checkout:order_success",
+                    kwargs={"order_id": order.order_id}
+                ),
+                "message": (
+                    "Payment received. Your order requires "
+                    "additional confirmation from support."
+                ),
+            })
 
         return JsonResponse({
             "success": True,
@@ -1740,6 +1798,7 @@ def razorpay_verify_payment(request):
         })
 
     except razorpay.errors.SignatureVerificationError:
+
         return JsonResponse(
             {
                 "success": False,
@@ -1751,6 +1810,7 @@ def razorpay_verify_payment(request):
         )
 
     except Exception:
+
         logger.exception(
             "Razorpay payment verification failed for Shristi"
         )
@@ -1766,9 +1826,217 @@ def razorpay_verify_payment(request):
             },
             status=500
         )
+
+# ---------------------------------------------------------
+# WALLET-ONLY ORDER PLACEMENT
+# ---------------------------------------------------------
+
+
+def place_wallet_order(
+    request,
+    checkout_data,
+    delivery_address
+):
+    """
+    Place an order using the wallet only.
+
+    Reservation consumption, wallet deduction, transaction creation,
+    inventory deduction and order finalization happen atomically.
+    """
+
+    try:
+
+        with transaction.atomic():
+
+            available_balance = get_wallet_available_balance(
+                request.user
+            )
+
+            grand_total = checkout_data["grand_total"].quantize(CENT)
+
+            if available_balance < grand_total:
+
+                raise ValueError(
+                    "Your wallet balance is no longer sufficient. "
+                    "Please select Wallet + Razorpay or another method."
+                )
+
+            wallet = get_wallet_for_user(request.user)
+
+            order = create_pending_order(
+                request=request,
+                checkout_data=checkout_data,
+                delivery_address=delivery_address,
+                payment_method=Order.PaymentMethod.WALLET,
+                wallet_amount_used=grand_total,
+            )
+
+            # Reserve the wallet amount.
+
+            reserve_wallet(
+                wallet_id=wallet.id,
+                order=order,
+                amount=grand_total
+            )
+
+            # Finalize the order.
+            # This consumes the reservation, deducts the wallet balance,
+            # creates the DEBIT transaction and deducts inventory.
+
+            order, stock_issue = finalize_paid_order(
+                order,
+                request.user,
+                cart_source=not bool(
+                    request.session.get("direct_buy_checkout")
+                )
+            )
+
+            if stock_issue:
+
+                raise ValueError(
+                    "Product stock changed during checkout. "
+                    "Please try again."
+                )
+
+    except Exception:
+
+        logger.exception(
+            "Wallet-only order placement failed for Shristi"
+        )
+
+        raise
+
+    return order
+
+# ---------------------------------------------------------
+# CASH ON DELIVERY ORDER PLACEMENT
+# ---------------------------------------------------------
+
+def place_cod_order(
+    request,
+    checkout_data,
+    delivery_address
+):
+    """Create and complete a Cash on Delivery order."""
+
+    with transaction.atomic():
+
+        order = create_pending_order(
+            request=request,
+            checkout_data=checkout_data,
+            delivery_address=delivery_address,
+            payment_method=Order.PaymentMethod.CASH_ON_DELIVERY,
+        )
+
+        locked_order = (
+            Order.objects
+            .select_for_update()
+            .get(id=order.id)
+        )
+
+        order_items = list(
+            locked_order.items.all()
+        )
+
+        product_ids = sorted({
+            item.product_id
+            for item in order_items
+        })
+
+        locked_products = {
+            product.id: product
+            for product in (
+                Product.objects
+                .select_for_update()
+                .filter(id__in=product_ids)
+                .order_by("id")
+            )
+        }
+
+        for order_item in order_items:
+
+            product = locked_products.get(
+                order_item.product_id
+            )
+
+            if (
+                not product
+                or product.stock < order_item.quantity
+            ):
+
+                raise ValueError(
+                    f"{order_item.product_name} is no longer "
+                    "available in the requested quantity."
+                )
+
+        for order_item in order_items:
+
+            product = locked_products[
+                order_item.product_id
+            ]
+
+            stock_before = product.stock
+            stock_after = stock_before - order_item.quantity
+
+            product.stock = stock_after
+
+            product.save(
+                update_fields=[
+                    "stock",
+                    "updated_at"
+                ]
+            )
+
+            InventoryTransaction.objects.create(
+                product=product,
+                order=locked_order,
+                order_item=order_item,
+
+                transaction_type=(
+                    InventoryTransaction
+                    .TransactionType
+                    .ORDER_PLACED
+                ),
+
+                quantity=order_item.quantity,
+                stock_before=stock_before,
+                stock_after=stock_after,
+
+                note=(
+                    f"Stock deducted for COD order "
+                    f"{locked_order.order_id}"
+                ),
+
+                created_by=request.user,
+            )
+
+        locked_order.status = Order.OrderStatus.CONFIRMED
+
+        locked_order.save(
+            update_fields=[
+                "status",
+                "updated_at"
+            ]
+        )
+
+        increase_coupon_usage(
+            locked_order.coupon
+        )
+
+        if not request.session.get("direct_buy_checkout"):
+
+            CartItem.objects.filter(
+                user=request.user,
+                product_id__in=product_ids
+            ).delete()
+
+    return order
+
+
 # ---------------------------------------------------------
 # CONFIRM ORDER
 # ---------------------------------------------------------
+
 
 @login_required(login_url="accounts:customer_login")
 def confirm_order(request):
@@ -1792,6 +2060,7 @@ def confirm_order(request):
     ).first()
 
     if not selected_address:
+
         messages.warning(
             request,
             "Please select a delivery address first."
@@ -1802,9 +2071,11 @@ def confirm_order(request):
     allowed_methods = {
         Order.PaymentMethod.CASH_ON_DELIVERY,
         Order.PaymentMethod.RAZORPAY,
+        Order.PaymentMethod.WALLET,
     }
 
     if payment_method not in allowed_methods:
+
         messages.warning(
             request,
             "Please select a payment method to continue."
@@ -1812,16 +2083,52 @@ def confirm_order(request):
 
         return redirect("checkout:payment")
 
+    wallet_balance = get_wallet_available_balance(
+        request.user
+    )
+
     context = {
         "selected_address": selected_address,
         "payment_method": payment_method,
+        "wallet_balance": wallet_balance,
+
         "payment_method_label": (
             "Online Payment (Razorpay)"
             if payment_method == Order.PaymentMethod.RAZORPAY
-            else "Cash on Delivery"
+            else (
+                "Wallet Payment"
+                if payment_method == Order.PaymentMethod.WALLET
+                else "Cash on Delivery"
+            )
         ),
+
         **checkout_data,
     }
+
+    # -----------------------------------------------------
+    # WALLET + RAZORPAY PREVIEW
+    # -----------------------------------------------------
+
+    if (
+        payment_method == Order.PaymentMethod.WALLET
+        and wallet_balance < checkout_data["grand_total"]
+    ):
+
+        wallet_amount_used = min(
+            wallet_balance,
+            checkout_data["grand_total"]
+        ).quantize(CENT)
+
+        razorpay_due_amount = (
+            checkout_data["grand_total"] - wallet_amount_used
+        ).quantize(CENT)
+
+        context.update({
+            "payment_method": Order.PaymentMethod.WALLET_RAZORPAY,
+            "payment_method_label": "Wallet + Razorpay",
+            "wallet_amount_used": wallet_amount_used,
+            "razorpay_due_amount": razorpay_due_amount,
+        })
 
     # -----------------------------------------------------
     # GET REQUEST
@@ -1833,24 +2140,40 @@ def confirm_order(request):
             "razorpay_pending_order_id"
         )
 
-        if (
-            payment_method == Order.PaymentMethod.RAZORPAY
-            and pending_id
-        ):
+        if payment_method in [
+            Order.PaymentMethod.RAZORPAY,
+            Order.PaymentMethod.WALLET,
+        ] and pending_id:
 
             pending_order = Order.objects.filter(
                 id=pending_id,
                 user=request.user,
                 payment_status=Order.PaymentStatus.PENDING,
-                payment_method=Order.PaymentMethod.RAZORPAY,
+                payment_method__in=[
+                    Order.PaymentMethod.RAZORPAY,
+                    Order.PaymentMethod.WALLET_RAZORPAY,
+                ],
             ).first()
 
             if (
                 pending_order
                 and pending_order.razorpay_order_id
             ):
+
                 context.update(
                     razorpay_checkout_context(pending_order)
+                )
+
+                context["payment_method"] = (
+                    pending_order.payment_method
+                )
+
+                context["wallet_amount_used"] = (
+                    pending_order.wallet_amount_used
+                )
+
+                context["grand_total"] = (
+                    pending_order.grand_total
                 )
 
         return render(
@@ -1866,12 +2189,50 @@ def confirm_order(request):
     if request.method == "POST":
 
         # ---------------------------------------------
-        # RAZORPAY ONLINE PAYMENT
+        # RAZORPAY OR WALLET + RAZORPAY
         # ---------------------------------------------
 
-        if payment_method == Order.PaymentMethod.RAZORPAY:
+        if payment_method in [
+            Order.PaymentMethod.RAZORPAY,
+            Order.PaymentMethod.WALLET,
+        ]:
 
             try:
+
+                # Wallet selected and sufficient balance:
+                # complete the order entirely using wallet.
+
+                if (
+                    payment_method == Order.PaymentMethod.WALLET
+                    and wallet_balance >= checkout_data["grand_total"]
+                ):
+
+                    order = place_wallet_order(
+                        request,
+                        checkout_data,
+                        selected_address
+                    )
+
+                    clear_direct_buy_checkout(request)
+                    clear_checkout_selection(request)
+
+                    messages.success(
+                        request,
+                        "Your order has been placed successfully "
+                        "using your wallet!"
+                    )
+
+                    return redirect(
+                        "checkout:order_success",
+                        order_id=order.order_id
+                    )
+
+                # Wallet selected but insufficient balance:
+                # wallet + Razorpay split payment.
+                #
+                # Razorpay selected:
+                # full payment through Razorpay.
+
                 order = create_or_get_razorpay_order(
                     request,
                     checkout_data,
@@ -1883,8 +2244,23 @@ def confirm_order(request):
                 )
 
                 context["razorpay_order"] = order
-                context["grand_total"] = order.grand_total
                 context["order"] = order
+                context["grand_total"] = order.grand_total
+
+                context["wallet_amount_used"] = (
+                    order.wallet_amount_used
+                )
+
+                context["payment_method"] = order.payment_method
+
+                context["wallet_balance"] = wallet_balance
+
+                context["payment_method_label"] = (
+                    "Wallet + Razorpay"
+                    if order.payment_method
+                    == Order.PaymentMethod.WALLET_RAZORPAY
+                    else "Online Payment (Razorpay)"
+                )
 
                 return render(
                     request,
@@ -1893,6 +2269,16 @@ def confirm_order(request):
                 )
 
             except ValueError as exc:
+
+                messages.error(
+                    request,
+                    str(exc)
+                )
+
+                return redirect("checkout:payment")
+
+            except ValidationError as exc:
+
                 messages.error(
                     request,
                     str(exc)
@@ -1901,329 +2287,58 @@ def confirm_order(request):
                 return redirect("checkout:payment")
 
             except Exception:
+
                 logger.exception(
-                    "Could not create Razorpay order for Shristi"
+                    "Could not create payment order for Shristi"
                 )
 
                 messages.error(
                     request,
-                    "We couldn't start your online payment. "
+                    "We couldn't start your payment. "
                     "Please try again."
                 )
 
                 return redirect("checkout:confirm")
 
         # ---------------------------------------------
-        # DIRECT BUY NOW — CASH ON DELIVERY
+        # CASH ON DELIVERY
         # ---------------------------------------------
 
-        if request.session.get("direct_buy_checkout"):
-            return place_direct_buy_order(request)
+        if payment_method == Order.PaymentMethod.CASH_ON_DELIVERY:
 
-        # ---------------------------------------------
-        # NORMAL CART CHECKOUT — CASH ON DELIVERY
-        # ---------------------------------------------
+            try:
 
-        selected_product_ids = get_selected_cart_product_ids(
-            request
-        )
+                order = place_cod_order(
+                    request,
+                    checkout_data,
+                    selected_address
+                )
 
-        if not selected_product_ids:
-            messages.warning(
+            except Exception:
+
+                logger.exception(
+                    "Unexpected error while placing a Shristi COD order"
+                )
+
+                messages.error(
+                    request,
+                    "We couldn't place your order. Please try again."
+                )
+
+                return redirect("checkout:confirm")
+
+            clear_direct_buy_checkout(request)
+            clear_checkout_selection(request)
+
+            messages.success(
                 request,
-                "Please select at least one product from your cart."
+                "Your order has been placed successfully!"
             )
 
-            return redirect("cart:cart_detail")
-
-        try:
-            with transaction.atomic():
-
-                locked_products = {
-                    product.id: product
-                    for product in (
-                        Product.objects
-                        .select_for_update()
-                        .select_related("category")
-                        .filter(
-                            id__in=selected_product_ids
-                        )
-                        .order_by("id")
-                    )
-                }
-
-                if len(locked_products) != len(selected_product_ids):
-                    messages.warning(
-                        request,
-                        "Some selected products are no longer "
-                        "available. Please review your cart."
-                    )
-
-                    return redirect("cart:cart_detail")
-
-                cart_items = list(
-                    CartItem.objects
-                    .select_for_update()
-                    .filter(
-                        user=request.user,
-                        product_id__in=selected_product_ids
-                    )
-                    .select_related(
-                        "product",
-                        "product__category"
-                    )
-                    .order_by("product_id")
-                )
-
-                if len(cart_items) != len(selected_product_ids):
-                    messages.warning(
-                        request,
-                        "Some selected products are no longer "
-                        "in your cart. Please select them again."
-                    )
-
-                    return redirect("cart:cart_detail")
-
-                purchasable_items = []
-
-                for cart_item in cart_items:
-
-                    product = locked_products.get(
-                        cart_item.product_id
-                    )
-
-                    if (
-                        not product
-                        or not product.is_active
-                        or not product.category.is_active
-                        or product.stock < cart_item.quantity
-                    ):
-                        messages.warning(
-                            request,
-                            f"{cart_item.product.name} is unavailable "
-                            "in the requested quantity."
-                        )
-
-                        return redirect("cart:cart_detail")
-
-                    purchasable_items.append(
-                        (cart_item, product)
-                    )
-
-                # -------------------------------------
-                # CALCULATE TOTALS
-                # -------------------------------------
-
-                original_total = Decimal("0.00")
-                discount_total = Decimal("0.00")
-                product_total = Decimal("0.00")
-
-                for cart_item, product in purchasable_items:
-
-                    quantity = cart_item.quantity
-
-                    original_total += (
-                        product.original_price * quantity
-                    )
-
-                    product_total += (
-                        product.selling_price * quantity
-                    )
-
-                    discount_total += (
-                        max(
-                            product.original_price
-                            - product.selling_price,
-                            Decimal("0.00")
-                        )
-                        * quantity
-                    )
-
-                shipping_charge = (
-                    Decimal("0.00")
-                    if product_total >= FREE_SHIPPING_THRESHOLD
-                    else SHIPPING_CHARGE
-                )
-
-                # -------------------------------------
-                # VALIDATE COUPON
-                # -------------------------------------
-
-                coupon, coupon_discount, coupon_valid = (
-                    get_coupon_for_order(
-                        request,
-                        product_total
-                    )
-                )
-
-                if not coupon_valid:
-                    return redirect("checkout:payment")
-
-                grand_total = (
-                    product_total
-                    - coupon_discount
-                    + shipping_charge
-                )
-
-                # -------------------------------------
-                # VALIDATE DELIVERY ADDRESS
-                # -------------------------------------
-
-                delivery_address = Address.objects.filter(
-                    id=selected_address_id,
-                    user=request.user
-                ).first()
-
-                if not delivery_address:
-                    messages.warning(
-                        request,
-                        "Please select your delivery address again."
-                    )
-
-                    return redirect("checkout:address")
-
-                # -------------------------------------
-                # CREATE ORDER
-                # -------------------------------------
-
-                order = Order.objects.create(
-                    user=request.user,
-
-                    full_name=delivery_address.full_name,
-                    phone_number=delivery_address.phone_number,
-                    address_line=delivery_address.address_line,
-                    landmark=delivery_address.landmark,
-                    city=delivery_address.city,
-                    state=delivery_address.state,
-                    pincode=delivery_address.pincode,
-
-                    original_total=original_total,
-                    discount_total=discount_total,
-                    product_total=product_total,
-                    shipping_charge=shipping_charge,
-                    grand_total=grand_total,
-
-                    coupon=coupon,
-                    coupon_code=coupon.code if coupon else "",
-                    coupon_discount=coupon_discount,
-
-                    payment_method=(
-                        Order.PaymentMethod.CASH_ON_DELIVERY
-                    ),
-
-                    payment_status=(
-                        Order.PaymentStatus.PENDING
-                    ),
-
-                    status=Order.OrderStatus.PENDING,
-                )
-
-                # -------------------------------------
-                # CREATE ORDER ITEMS AND DEDUCT STOCK
-                # -------------------------------------
-
-                for cart_item, product in purchasable_items:
-
-                    quantity = cart_item.quantity
-
-                    stock_before = product.stock
-                    stock_after = stock_before - quantity
-
-                    order_item = OrderItem.objects.create(
-                        order=order,
-                        product=product,
-
-                        product_name=product.name,
-                        product_sku=product.sku,
-                        product_description=product.description,
-
-                        product_image=(
-                            product.main_image.name
-                            if product.main_image
-                            else ""
-                        ),
-
-                        original_price=product.original_price,
-                        selling_price=product.selling_price,
-                        quantity=quantity,
-                    )
-
-                    product.stock = stock_after
-
-                    product.save(
-                        update_fields=[
-                            "stock",
-                            "updated_at"
-                        ]
-                    )
-
-                    InventoryTransaction.objects.create(
-                        product=product,
-                        order=order,
-                        order_item=order_item,
-
-                        transaction_type=(
-                            InventoryTransaction
-                            .TransactionType
-                            .ORDER_PLACED
-                        ),
-
-                        quantity=quantity,
-                        stock_before=stock_before,
-                        stock_after=stock_after,
-
-                        note=(
-                            f"Stock deducted for order "
-                            f"{order.order_id}"
-                        ),
-
-                        created_by=request.user,
-                    )
-
-                # -------------------------------------
-                # INCREASE COUPON USAGE ONCE
-                # -------------------------------------
-
-                increase_coupon_usage(coupon)
-
-                # -------------------------------------
-                # REMOVE ONLY PURCHASED CART ITEMS
-                # -------------------------------------
-
-                purchased_cart_item_ids = [
-                    cart_item.id
-                    for cart_item, product in purchasable_items
-                ]
-
-                CartItem.objects.filter(
-                    user=request.user,
-                    id__in=purchased_cart_item_ids
-                ).delete()
-
-        except Exception:
-            logger.exception(
-                "Unexpected error while placing a Shristi COD order"
+            return redirect(
+                "checkout:order_success",
+                order_id=order.order_id
             )
-
-            messages.error(
-                request,
-                "We couldn't place your order. Please try again."
-            )
-
-            return redirect("checkout:confirm")
-
-        clear_checkout_selection(request)
-
-        messages.success(
-            request,
-            "Your order has been placed successfully!"
-        )
-
-        return redirect(
-            "checkout:order_success",
-            order_id=order.order_id
-        )
-
 
 # ---------------------------------------------------------
 # ORDER SUCCESS
@@ -2263,6 +2378,41 @@ def cancel_checkout(request):
         if is_direct_buy
         else reverse("cart:cart_detail")
     )
+
+    pending_id = request.session.get(
+        "razorpay_pending_order_id"
+    )
+
+    if pending_id:
+
+        pending_order = Order.objects.filter(
+            id=pending_id,
+            user=request.user,
+            payment_status=Order.PaymentStatus.PENDING,
+        ).first()
+
+        if pending_order:
+
+            try:
+
+                release_order_wallet_reservation(
+                    pending_order
+                )
+
+            except Exception:
+
+                logger.exception(
+                    "Could not release wallet reservation "
+                    "during checkout cancellation."
+                )
+
+                messages.error(
+                    request,
+                    "We couldn't safely cancel this checkout. "
+                    "Please contact support."
+                )
+
+                return redirect("checkout:confirm")
 
     clear_direct_buy_checkout(request)
     clear_checkout_selection(request)

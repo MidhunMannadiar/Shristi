@@ -20,8 +20,9 @@ class Order(models.Model):
 
     class PaymentMethod(models.TextChoices):
         CASH_ON_DELIVERY = "cash_on_delivery", "Cash on Delivery"
-        RAZORPAY = "razorpay", "Online Payment (Razorpay)"
-        
+        RAZORPAY = "razorpay", "Razorpay"
+        WALLET = "wallet", "Wallet"
+        WALLET_RAZORPAY = "wallet_razorpay", "Wallet + Razorpay"
 
     class PaymentStatus(models.TextChoices):
         PENDING = "pending", "Pending"
@@ -117,6 +118,12 @@ class Order(models.Model):
     grand_total = models.DecimalField(
         max_digits=10,
         decimal_places=2
+    )
+
+    wallet_amount_used = models.DecimalField(
+    max_digits=12,
+    decimal_places=2,
+    default=0.00
     )
 
     payment_method = models.CharField(

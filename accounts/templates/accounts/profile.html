@@ -8,7 +8,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>My Profile | Shristi</title>
+    <title>My Account | Shristi</title>
 
     <link rel="stylesheet"
           href="{% static 'accounts/css/profile.css' %}">
@@ -25,7 +25,7 @@
 
 <body>
 
-    <!-- POPUP NOTIFICATIONS -->
+    <!-- NOTIFICATIONS -->
 
     {% if messages %}
     <div class="notification-container" id="notificationContainer">
@@ -46,11 +46,9 @@
 
             <span class="notification-text">{{ message }}</span>
 
-            <button
-                type="button"
-                class="notification-close"
-                aria-label="Close notification"
-            >
+            <button type="button"
+                    class="notification-close"
+                    aria-label="Close notification">
                 &times;
             </button>
 
@@ -58,6 +56,7 @@
         {% endfor %}
     </div>
     {% endif %}
+
 
     <!-- HEADER -->
 
@@ -74,267 +73,255 @@
 
     </header>
 
+
+    <!-- MAIN ACCOUNT DASHBOARD -->
+
     <main class="profile-page">
 
         <div class="profile-container">
 
-            <!-- PAGE HEADING -->
+            <!-- WELCOME SECTION -->
 
-            <div class="page-heading">
-                <span>MY ACCOUNT</span>
-                <h1>My Profile</h1>
-                <p>Manage your personal information and account.</p>
-            </div>
+            <section class="dashboard-welcome">
 
-            <!-- PROFILE CARD -->
+                <div class="welcome-content">
 
-            <section class="profile-card">
+                    <span class="dashboard-eyebrow">
+                        MY ACCOUNT
+                    </span>
 
-                <!-- PROFILE HEADER -->
-
-                <div class="profile-top">
-
-                    <div class="profile-avatar">
-
-                        {% if profile_user.profile_image %}
-                            <img
-                                src="{{ profile_user.profile_image.url }}"
-                                alt="Profile Image"
-                            >
-                        {% else %}
-                            <i class="fa-regular fa-user"></i>
-                        {% endif %}
-
-                    </div>
-
-                    <div class="profile-welcome">
-
-                        <span>WELCOME BACK</span>
-
-                        <h2>
-                            {{ profile_user.full_name|default:profile_user.email }}
-                        </h2>
-
-                        <p>Welcome to your Shristi account.</p>
-
-                    </div>
-
-                </div>
-
-                <div class="profile-divider"></div>
-
-                <!-- PERSONAL INFORMATION -->
-
-                <div class="profile-section">
-
-                    <div class="section-heading">
-
-                        <h3>Personal Information</h3>
-
-                        <a href="{% url 'accounts:edit_profile' %}"
-                           class="edit-profile-link">
-
-                            <i class="fa-regular fa-pen-to-square"></i>
-                            Edit Profile
-
-                        </a>
-
-                    </div>
-
-                    <div class="information-group">
-
-                        <div class="information-item">
-
-                            <label>Full Name</label>
-
-                            <p>
-                                {{ profile_user.full_name|default:"Not provided" }}
-                            </p>
-
-                        </div>
-
-                        <div class="info-item">
-
-                            <span class="info-label">Email Address</span>
-
-                            <span class="info-value">
-                                {{ profile_user.email }}
-                            </span>
-
-                        </div>
-
-                    </div>
-
-                </div>
-
-                <div class="profile-divider"></div>
-
-                <!-- ADDRESS MANAGEMENT -->
-
-                <div class="profile-section">
-
-                    <div class="section-heading">
-
-                        <h3>My Addresses</h3>
-
-                        <i class="fa-solid fa-location-dot"></i>
-
-                    </div>
+                    <h1>
+                        Welcome back,
+                        <span>
+                            {{ profile_user.full_name|default:"Customer" }}!
+                        </span>
+                    </h1>
 
                     <p>
-                        Manage your saved delivery addresses.
+                        Manage your Shristi account and keep track
+                        of your shopping activities.
                     </p>
 
-                    <a href="{% url 'accounts:address_list' %}"
-                       class="edit-profile-link">
-
-                        <i class="fa-solid fa-location-dot"></i>
-                        Manage Addresses
-
-                    </a>
-
                 </div>
 
-                <div class="profile-divider"></div>
+                <div class="welcome-avatar">
 
-                <!-- MY ORDERS -->
-
-                <div class="profile-section">
-
-                    <div class="section-heading">
-
-                        <h3>My Orders</h3>
-
-                        <i class="fa-solid fa-box-open"></i>
-
-                    </div>
-
-                    <p>
-                        View your order history, check order status,
-                        and see the details of your purchases.
-                    </p>
-
-                    <a href="{% url 'orders:my_orders' %}"
-                       class="edit-profile-link">
-
-                        <i class="fa-solid fa-bag-shopping"></i>
-                        View My Orders
-
-                    </a>
-
-                </div>
-
-                <div class="profile-divider"></div>
-
-                <!-- PASSWORD MANAGEMENT -->
-
-                <div class="profile-section">
-
-                    <div class="section-heading">
-
-                        <h3>Password & Security</h3>
-
-                        <i class="fa-solid fa-lock"></i>
-
-                    </div>
-
-                    <p class="security-description">
-                        Keep your account secure by updating your password regularly.
-                    </p>
-
-                    <a href="{% url 'accounts:change_password' %}"
-                       class="edit-profile-link">
-
-                        <i class="fa-solid fa-key"></i>
-                        Change Password
-
-                    </a>
-
-                </div>
-
-                <div class="profile-divider"></div>
-
-                <!-- ACCOUNT INFORMATION -->
-
-                <div class="profile-section">
-
-                    <div class="section-heading">
-
-                        <h3>Account Information</h3>
-
-                        <i class="fa-solid fa-shield-halved"></i>
-
-                    </div>
-
-                    <div class="information-group">
-
-                        <div class="information-item">
-
-                            <label>Account Status</label>
-
-                            <p class="account-status">
-                                <span></span>
-                                Active
-                            </p>
-
-                        </div>
-
-                        <div class="information-item">
-
-                            <label>Member Since</label>
-
-                            <p>
-                                {{ profile_user.date_joined|date:"d M Y" }}
-                            </p>
-
-                        </div>
-
-                    </div>
-
-                </div>
-
-                <div class="profile-divider"></div>
-
-                <!-- LOGOUT -->
-
-                <div class="logout-section">
-
-                    <div class="logout-description">
-
-                        <h3>Logout</h3>
-
-                        <p>
-                            Sign out of your Shristi account securely.
-                        </p>
-
-                    </div>
-
-                    <form method="POST"
-                          action="{% url 'accounts:customer_logout' %}">
-
-                        {% csrf_token %}
-
-                        <button type="submit" class="logout-button">
-
-                            <i class="fa-solid fa-arrow-right-from-bracket"></i>
-
-                            Logout
-
-                        </button>
-
-                    </form>
+                    {% if profile_user.profile_image %}
+                        <img src="{{ profile_user.profile_image.url }}"
+                             alt="Profile Image">
+                    {% else %}
+                        <i class="fa-regular fa-user"></i>
+                    {% endif %}
 
                 </div>
 
             </section>
 
-            <div class="profile-footer">
+
+            <!-- QUICK ACCESS -->
+
+            <section class="dashboard-section">
+
+                <div class="dashboard-section-heading">
+                    <div>
+                        <span class="section-eyebrow">YOUR SHOPPING</span>
+                        <h2>Account Overview</h2>
+                    </div>
+                </div>
+
+
+                <div class="dashboard-grid">
+
+                    <!-- MY ORDERS -->
+
+                    <a href="{% url 'orders:my_orders' %}"
+                       class="dashboard-card">
+
+                        <div class="dashboard-card-icon">
+                            <i class="fa-solid fa-box-open"></i>
+                        </div>
+
+                        <div class="dashboard-card-content">
+                            <h3>My Orders</h3>
+                            <p>Track your purchases and order status.</p>
+                        </div>
+
+                        <span class="dashboard-card-arrow">
+                            <i class="fa-solid fa-arrow-right"></i>
+                        </span>
+
+                    </a>
+
+
+                    <!-- MY WALLET -->
+
+                    <a href="{% url 'wallet:wallet_detail' %}"
+                       class="dashboard-card">
+
+                        <div class="dashboard-card-icon">
+                            <i class="fa-solid fa-wallet"></i>
+                        </div>
+
+                        <div class="dashboard-card-content">
+                            <h3>My Wallet</h3>
+                            <p>View your balance and transactions.</p>
+                        </div>
+
+                        <span class="dashboard-card-arrow">
+                            <i class="fa-solid fa-arrow-right"></i>
+                        </span>
+
+                    </a>
+
+
+                    <!-- ADDRESSES -->
+
+                    <a href="{% url 'accounts:address_list' %}"
+                       class="dashboard-card">
+
+                        <div class="dashboard-card-icon">
+                            <i class="fa-solid fa-location-dot"></i>
+                        </div>
+
+                        <div class="dashboard-card-content">
+                            <h3>My Addresses</h3>
+                            <p>Manage your saved delivery addresses.</p>
+                        </div>
+
+                        <span class="dashboard-card-arrow">
+                            <i class="fa-solid fa-arrow-right"></i>
+                        </span>
+
+                    </a>
+
+
+                    <!-- PERSONAL INFORMATION -->
+
+                    <a href="{% url 'accounts:edit_profile' %}"
+                       class="dashboard-card">
+
+                        <div class="dashboard-card-icon">
+                            <i class="fa-regular fa-user"></i>
+                        </div>
+
+                        <div class="dashboard-card-content">
+                            <h3>Personal Information</h3>
+                            <p>View and update your profile details.</p>
+                        </div>
+
+                        <span class="dashboard-card-arrow">
+                            <i class="fa-solid fa-arrow-right"></i>
+                        </span>
+
+                    </a>
+
+                </div>
+
+            </section>
+
+
+            <!-- ACCOUNT SETTINGS -->
+
+            <section class="account-settings">
+
+                <div class="dashboard-section-heading">
+                    <div>
+                        <span class="section-eyebrow">ACCOUNT PREFERENCES</span>
+                        <h2>Account Settings</h2>
+                    </div>
+                </div>
+
+
+                <div class="settings-list">
+
+                    <!-- PASSWORD & SECURITY -->
+
+                    <a href="{% url 'accounts:change_password' %}"
+                       class="settings-item">
+
+                        <div class="settings-item-icon">
+                            <i class="fa-solid fa-lock"></i>
+                        </div>
+
+                        <div class="settings-item-content">
+                            <h3>Password & Security</h3>
+                            <p>Keep your account secure by managing your password.</p>
+                        </div>
+
+                        <i class="fa-solid fa-chevron-right settings-arrow"></i>
+
+                    </a>
+
+
+                    <!-- LOGOUT -->
+
+                    <div class="settings-item logout-item">
+
+                        <div class="settings-item-icon logout-icon">
+                            <i class="fa-solid fa-arrow-right-from-bracket"></i>
+                        </div>
+
+                        <div class="settings-item-content">
+                            <h3>Logout</h3>
+                            <p>Sign out of your Shristi account securely.</p>
+                        </div>
+
+                        <form method="POST"
+                              action="{% url 'accounts:customer_logout' %}">
+
+                            {% csrf_token %}
+
+                            <button type="submit" class="logout-button">
+                                Logout
+                                <i class="fa-solid fa-arrow-right-from-bracket"></i>
+                            </button>
+
+                        </form>
+
+                    </div>
+
+                </div>
+
+            </section>
+
+
+            <!-- ACCOUNT INFORMATION -->
+
+            <section class="account-information">
+
+                <div class="account-information-item">
+                    <span>ACCOUNT STATUS</span>
+                    <p>
+                        <i class="fa-solid fa-circle"></i>
+                        Active
+                    </p>
+                </div>
+
+                <div class="account-information-item">
+                    <span>MEMBER SINCE</span>
+                    <p>
+                        {{ profile_user.date_joined|date:"d M Y" }}
+                    </p>
+                </div>
+
+                <div class="account-information-item">
+                    <span>REGISTERED EMAIL</span>
+                    <p>{{ profile_user.email }}</p>
+                </div>
+
+            </section>
+
+
+            <!-- FOOTER -->
+
+            <footer class="profile-footer">
                 <p>Thank you for being part of Shristi.</p>
-            </div>
+            </footer>
 
         </div>
 
     </main>
+
 
     <script src="{% static 'storefront/js/notifications.js' %}"></script>
 

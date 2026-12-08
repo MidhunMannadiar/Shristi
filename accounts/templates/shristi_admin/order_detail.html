@@ -65,7 +65,7 @@
 
     </div>
 
-    <!-- PENDING CUSTOMER REQUESTS -->
+    <!-- PENDING RETURN REQUESTS -->
 
     {% if pending_requests %}
 
@@ -78,11 +78,11 @@
             </div>
 
             <div>
-                <h2>Customer Request Needs Attention</h2>
+                <h2>Return Request Needs Attention</h2>
 
                 <p>
                     {{ order.full_name|default:"Customer" }}
-                    has submitted a request for this order.
+                    has submitted a return request.
                     Please review it below.
                 </p>
             </div>
@@ -117,7 +117,7 @@
 
                 <div class="order-pending-request-actions">
 
-                    <!-- APPROVE REQUEST -->
+                    <!-- APPROVE RETURN REQUEST -->
 
                     <form method="POST">
 
@@ -140,12 +140,12 @@
                             class="order-request-review-button order-request-approve-button"
                         >
                             <i class="fa-solid fa-check"></i>
-                            Approve
+                            Approve Return
                         </button>
 
                     </form>
 
-                    <!-- REJECT REQUEST -->
+                    <!-- REJECT RETURN REQUEST -->
 
                     <form method="POST">
 
@@ -168,7 +168,7 @@
                             class="order-request-review-button order-request-reject-button"
                         >
                             <i class="fa-solid fa-xmark"></i>
-                            Reject
+                            Reject Return
                         </button>
 
                     </form>
@@ -183,7 +183,7 @@
 
     {% endif %}
 
-    <!-- RETURN & REFUND WARNING -->
+    <!-- APPROVED RETURN & WALLET REFUND -->
 
     {% if approved_return_requests %}
 
@@ -196,12 +196,12 @@
             </div>
 
             <div>
-                <h2>Return Approved — Refund Required</h2>
+                <h2>Return Approved — Wallet Refund Required</h2>
 
                 <p>
-                    The customer return request has been approved.
-                    Refund the customer before marking the refund
-                    as completed.
+                    The return request has been approved.
+                    Complete the wallet refund below to credit
+                    the amount to the customer's Shristi Wallet.
                 </p>
             </div>
 
@@ -274,17 +274,17 @@
                         <div class="order-refund-completed-message">
 
                             <i class="fa-solid fa-circle-check"></i>
-                            Refund Completed
+                            Refund Credited to Shristi Wallet
 
                         </div>
 
-                    {% else %}
+                    {% elif order.payment_status == "refund_pending" and order.status == "returned" %}
 
-                        <!-- COMPLETE REFUND -->
+                        <!-- COMPLETE WALLET REFUND -->
 
                         <form
                             method="POST"
-                            onsubmit="return confirm('Have you actually refunded ₹{{ order.grand_total|floatformat:2 }} to the customer?');"
+                            onsubmit="return confirm('This will credit ₹{{ order.grand_total|floatformat:2 }} to the customer\\'s Shristi Wallet. Do you want to continue?');"
                         >
 
                             {% csrf_token %}
@@ -306,12 +306,19 @@
                                 class="order-request-review-button order-request-approve-button order-refund-complete-button"
                             >
 
-                                <i class="fa-solid fa-money-bill-transfer"></i>
-                                Refund
+                                <i class="fa-solid fa-wallet"></i>
+                                Complete Wallet Refund
 
                             </button>
 
                         </form>
+
+                    {% else %}
+
+                        <p class="order-pending-request-reason">
+                            The refund cannot be completed yet.
+                            Check the order and payment status.
+                        </p>
 
                     {% endif %}
 
