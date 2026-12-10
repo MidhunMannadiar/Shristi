@@ -1,5 +1,6 @@
 
 from django import forms
+from django.core.exceptions import ValidationError
 from django.forms import modelformset_factory
 
 from .models import Category, Product, ProductImage
@@ -50,8 +51,7 @@ class ProductForm(forms.ModelForm):
             "category",
             "sku",
             "description",
-            "original_price",
-            "selling_price",
+            "base_price",
             "stock",
             "main_image",
             "is_active",
@@ -78,16 +78,9 @@ class ProductForm(forms.ModelForm):
                 "rows": 5,
             }),
 
-            "original_price": forms.NumberInput(attrs={
+            "base_price": forms.NumberInput(attrs={
                 "class": "form-control",
-                "placeholder": "Enter original price",
-                "min": "0.01",
-                "step": "0.01",
-            }),
-
-            "selling_price": forms.NumberInput(attrs={
-                "class": "form-control",
-                "placeholder": "Enter selling price",
+                "placeholder": "Enter base price",
                 "min": "0.01",
                 "step": "0.01",
             }),
@@ -108,25 +101,13 @@ class ProductForm(forms.ModelForm):
             }),
         }
 
-    def clean(self):
 
-        cleaned_data = super().clean()
 
-        original_price = cleaned_data.get("original_price")
-        selling_price = cleaned_data.get("selling_price")
-
-        if (
-            original_price is not None
-            and selling_price is not None
-            and selling_price > original_price
-        ):
-            self.add_error(
-                "selling_price",
-                "Selling price cannot be greater than original price."
-            )
-
-        return cleaned_data
-
+    def clean_base_price(self):
+        value = self.cleaned_data.get("base_price")
+        if value is None or value <= 0:
+            raise ValidationError("Base price must be greater than zero.")
+        return value
 
 class ProductImageForm(forms.ModelForm):
 

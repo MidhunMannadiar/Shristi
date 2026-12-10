@@ -1,0 +1,476 @@
+
+{% extends "shristi_admin/base.html" %}
+
+{% block extra_css %}
+<style>
+    .offers-wrap {
+        padding: 28px;
+        max-width: 1500px;
+        margin: auto;
+    }
+
+    .offers-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+        margin-bottom: 22px;
+    }
+
+    .offers-head h2 {
+        margin: 0 0 6px;
+    }
+
+    .offers-muted {
+        color: #777;
+    }
+
+    .offers-stats {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 14px;
+        margin-bottom: 22px;
+    }
+
+    .offers-stat,
+    .offers-panel {
+        background: #fff;
+        border: 1px solid #e9e4dc;
+        border-radius: 12px;
+        padding: 18px;
+    }
+
+    .offers-stat small {
+        color: #777;
+    }
+
+    .offers-stat h3 {
+        margin: 8px 0 0;
+        font-size: 28px;
+    }
+
+    .offers-panel {
+        margin-bottom: 20px;
+        overflow: hidden;
+    }
+
+    .offers-panel-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 12px;
+    }
+
+    .offers-panel h4 {
+        margin: 0;
+    }
+
+    .offers-table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+
+    .offers-table th,
+    .offers-table td {
+        padding: 11px 9px;
+        border-bottom: 1px solid #eee;
+        text-align: left;
+        vertical-align: middle;
+    }
+
+    .offers-table th {
+        font-size: 12px;
+        color: #75685c;
+        text-transform: uppercase;
+    }
+
+    .offers-btn {
+        display: inline-block;
+        padding: 9px 14px;
+        background: #49382c;
+        color: #fff;
+        border-radius: 6px;
+        text-decoration: none;
+        border: 0;
+        cursor: pointer;
+    }
+
+    .offers-link {
+        color: #755b46;
+    }
+
+    .offers-delete {
+        background: none;
+        border: 0;
+        color: #a33;
+        cursor: pointer;
+    }
+
+    .offers-inline {
+        display: inline;
+    }
+
+    .offers-form {
+        max-width: 800px;
+        margin: 28px auto;
+        background: #fff;
+        padding: 26px;
+        border: 1px solid #e9e4dc;
+        border-radius: 12px;
+    }
+
+    .offers-form .form-control {
+        width: 100%;
+        padding: 10px;
+        border: 1px solid #ddd;
+        border-radius: 6px;
+    }
+
+    .offers-form .mb-3 {
+        margin-bottom: 16px;
+    }
+
+    .offers-form label {
+        display: block;
+        margin-bottom: 6px;
+        font-weight: 600;
+    }
+
+    .offers-form input[type="checkbox"] {
+        width: auto;
+    }
+
+    .offers-form .errorlist {
+        color: #a33;
+    }
+
+    .offers-action-row {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        margin-top: 20px;
+    }
+
+    @media (max-width: 850px) {
+        .offers-stats {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .offers-wrap {
+            padding: 16px;
+        }
+
+        .offers-head {
+            align-items: flex-start;
+            flex-direction: column;
+        }
+
+        .offers-table {
+            min-width: 800px;
+        }
+    }
+</style>
+{% endblock %}
+
+
+{% block content %}
+<div class="offers-wrap">
+
+    <!-- Page Header -->
+    <div class="offers-head">
+        <div>
+            <h2>Offers & Referrals</h2>
+            <p class="offers-muted">
+                Manage product offers, category offers and referral rewards.
+            </p>
+        </div>
+
+        <a
+            class="offers-btn"
+            href="{% url 'offers:referral_settings' %}"
+        >
+            Referral settings
+        </a>
+    </div>
+
+
+    <!-- Statistics -->
+    <div class="offers-stats">
+
+        <div class="offers-stat">
+            <small>Active product offers</small>
+            <h3>{{ active_product_offers }}</h3>
+        </div>
+
+        <div class="offers-stat">
+            <small>Active category offers</small>
+            <h3>{{ active_category_offers }}</h3>
+        </div>
+
+        <div class="offers-stat">
+            <small>Total referrals</small>
+            <h3>{{ referral_count }}</h3>
+        </div>
+
+        <div class="offers-stat">
+            <small>Rewards credited</small>
+            <h3>{{ rewarded_referrals }}</h3>
+            <small>{{ pending_referrals }} pending</small>
+        </div>
+
+    </div>
+
+
+    <!-- Product Offers -->
+    <section class="offers-panel">
+
+        <div class="offers-panel-head">
+            <h4>Product offers</h4>
+
+            <a
+                class="offers-btn"
+                href="{% url 'offers:offer_add' 'product' %}"
+            >
+                Add product offer
+            </a>
+        </div>
+
+        <div class="table-responsive">
+            <table class="offers-table">
+
+                <thead>
+                    <tr>
+                        <th>Offer</th>
+                        <th>Product</th>
+                        <th>Discount</th>
+                        <th>Schedule</th>
+                        <th>Status</th>
+                        <th></th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for offer in product_offers %}
+                        <tr>
+                            <td>{{ offer.name }}</td>
+
+                            <td>{{ offer.product.name }}</td>
+
+                            <td>
+                                {{ offer.discount_value }}
+                                {% if offer.discount_type == 'percentage' %}
+                                    %
+                                {% else %}
+                                    ₹
+                                {% endif %}
+                            </td>
+
+                            <td>
+                                {{ offer.starts_at|date:"d M Y H:i" }}
+                                –
+                                {{ offer.ends_at|date:"d M Y H:i" }}
+                            </td>
+
+                            <td>
+                                {% if offer.is_available %}
+                                    Active
+                                {% elif offer.is_active %}
+                                    Scheduled/Expired
+                                {% else %}
+                                    Disabled
+                                {% endif %}
+                            </td>
+
+                            <td>
+                                <a
+                                    class="offers-link"
+                                    href="{% url 'offers:offer_edit' 'product' offer.pk %}"
+                                >
+                                    Edit
+                                </a>
+
+                                <form
+                                    class="offers-inline"
+                                    method="post"
+                                    action="{% url 'offers:offer_delete' 'product' offer.pk %}"
+                                >
+                                    {% csrf_token %}
+
+                                    <button
+                                        class="offers-delete"
+                                        onclick="return confirm('Delete this offer?')"
+                                    >
+                                        Delete
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+
+                    {% empty %}
+                        <tr>
+                            <td colspan="6">
+                                No product offers created.
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+
+            </table>
+        </div>
+
+    </section>
+
+
+    <!-- Category Offers -->
+    <section class="offers-panel">
+
+        <div class="offers-panel-head">
+            <h4>Category offers</h4>
+
+            <a
+                class="offers-btn"
+                href="{% url 'offers:offer_add' 'category' %}"
+            >
+                Add category offer
+            </a>
+        </div>
+
+        <div class="table-responsive">
+            <table class="offers-table">
+
+                <thead>
+                    <tr>
+                        <th>Offer</th>
+                        <th>Category</th>
+                        <th>Discount</th>
+                        <th>Schedule</th>
+                        <th>Status</th>
+                        <th></th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for offer in category_offers %}
+                        <tr>
+                            <td>{{ offer.name }}</td>
+
+                            <td>{{ offer.category.name }}</td>
+
+                            <td>
+                                {{ offer.discount_value }}
+                                {% if offer.discount_type == 'percentage' %}
+                                    %
+                                {% else %}
+                                    ₹
+                                {% endif %}
+                            </td>
+
+                            <td>
+                                {{ offer.starts_at|date:"d M Y H:i" }}
+                                –
+                                {{ offer.ends_at|date:"d M Y H:i" }}
+                            </td>
+
+                            <td>
+                                {% if offer.is_available %}
+                                    Active
+                                {% elif offer.is_active %}
+                                    Scheduled/Expired
+                                {% else %}
+                                    Disabled
+                                {% endif %}
+                            </td>
+
+                            <td>
+                                <a
+                                    class="offers-link"
+                                    href="{% url 'offers:offer_edit' 'category' offer.pk %}"
+                                >
+                                    Edit
+                                </a>
+
+                                <form
+                                    class="offers-inline"
+                                    method="post"
+                                    action="{% url 'offers:offer_delete' 'category' offer.pk %}"
+                                >
+                                    {% csrf_token %}
+
+                                    <button
+                                        class="offers-delete"
+                                        onclick="return confirm('Delete this offer?')"
+                                    >
+                                        Delete
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+
+                    {% empty %}
+                        <tr>
+                            <td colspan="6">
+                                No category offers created.
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+
+            </table>
+        </div>
+
+    </section>
+
+
+    <!-- Referral Activity -->
+    <section class="offers-panel">
+
+        <h4>Referral activity</h4>
+
+        <div class="table-responsive">
+            <table class="offers-table">
+
+                <thead>
+                    <tr>
+                        <th>Referrer</th>
+                        <th>New customer</th>
+                        <th>Status</th>
+                        <th>Qualifying order</th>
+                        <th>Reward date</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for referral in referrals %}
+                        <tr>
+                            <td>{{ referral.referrer.email }}</td>
+
+                            <td>{{ referral.referred_user.email }}</td>
+
+                            <td>{{ referral.get_status_display }}</td>
+
+                            <td>
+                                {{ referral.qualifying_order.order_id|default:'—' }}
+                            </td>
+
+                            <td>
+                                {{ referral.rewarded_at|date:'d M Y H:i'|default:'—' }}
+                            </td>
+                        </tr>
+
+                    {% empty %}
+                        <tr>
+                            <td colspan="5">
+                                No referrals yet.
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+
+            </table>
+        </div>
+
+    </section>
+
+</div>
+{% endblock %}

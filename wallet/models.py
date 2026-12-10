@@ -162,3 +162,45 @@ class WalletReservation(models.Model):
             f"{self.wallet.user} - "
             f"₹{self.amount} - {self.status}"
         )
+
+class ReferralRewardNotification(models.Model):
+
+    class RewardType(models.TextChoices):
+        REFERRER = "REFERRER", "Referrer Reward"
+        REFERRED = "REFERRED", "New Customer Reward"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="referral_reward_notifications"
+    )
+
+    reward_type = models.CharField(
+        max_length=10,
+        choices=RewardType.choices
+    )
+
+    amount = models.DecimalField(
+        max_digits=12,
+        decimal_places=2
+    )
+
+    transaction_reference = models.CharField(
+        max_length=100,
+        unique=True
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    dismissed_at = models.DateTimeField(
+        null=True,
+        blank=True
+    )
+
+    class Meta:
+        ordering = ["created_at"]
+
+    def __str__(self):
+        return (
+            f"{self.user} - Referral reward "
+            f"₹{self.amount}"
+        )

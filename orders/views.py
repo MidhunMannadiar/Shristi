@@ -1,4 +1,3 @@
-
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render, get_object_or_404, redirect
@@ -37,6 +36,10 @@ from django.core.paginator import Paginator
 
 from wallet.models import Wallet
 from wallet.services import refund_wallet
+
+# Referral reward service
+from offers.referrals import reward_referral_for_delivered_order
+
 
 # =========================================
 # REFUND ORDER AMOUNT TO CUSTOMER WALLET
@@ -90,6 +93,11 @@ def refund_order_to_wallet(order, refund_type):
     )
 
     return True
+
+
+# =========================================
+# ADMIN ORDER LIST
+# =========================================
 
 @admin_required
 def admin_order_list(request):
@@ -395,6 +403,11 @@ def admin_order_list(request):
         context
     )
 
+
+# =========================================
+# RESTOCK ORDER ITEMS
+# =========================================
+
 def restock_order_items(
     order,
     customer_request,
@@ -487,16 +500,9 @@ def restock_order_items(
     return True
 
 
-# =========================
+# =========================================
 # ADMIN ORDER DETAIL
-# =========================
-
-
-
-
-# =========================
-# ADMIN ORDER DETAIL
-# =========================
+# =========================================
 
 @admin_required
 def admin_order_detail(request, order_id):
@@ -781,6 +787,15 @@ def admin_order_detail(request, order_id):
                     ]
                 )
 
+                # =================================
+                # REFERRAL REWARD TRIGGER
+                # =================================
+                # If the order was already delivered and
+                # its payment is now marked as paid,
+                # process the referral reward.
+
+                reward_referral_for_delivered_order(order)
+
                 messages.success(
                     request,
                     "Payment status updated to "
@@ -868,6 +883,17 @@ def admin_order_detail(request, order_id):
                 f"Order status updated to {status_choices[new_status]}."
             )
 
+        # =================================
+        # REFERRAL REWARD TRIGGER
+        # =================================
+        # This handles orders that become delivered
+        # and are already paid, including COD orders.
+        #
+        # The reward function checks both conditions
+        # before crediting either customer's wallet.
+
+        reward_referral_for_delivered_order(order)
+
         return redirect(
             "orders:admin_order_detail",
             order_id=order.order_id
@@ -914,10 +940,11 @@ def admin_order_detail(request, order_id):
         "shristi_admin/order_detail.html",
         context
     )
-# =========================
-# CUSTOMER MY ORDERS
-# =========================
 
+
+# =========================================
+# CUSTOMER MY ORDERS
+# =========================================
 
 @login_required(login_url="accounts:customer_login")
 def customer_order_list(request):
@@ -939,7 +966,6 @@ def customer_order_list(request):
         "payment_status",
         ""
     ).strip()
-
 
     # =========================================
     # GET STATUS CHOICES FROM ORDER MODEL
@@ -965,7 +991,6 @@ def customer_order_list(request):
         for value, label in payment_status_choices
     }
 
-
     # =========================================
     # BASE ORDER QUERYSET
     # =========================================
@@ -975,7 +1000,6 @@ def customer_order_list(request):
         .filter(user=request.user)
         .prefetch_related("items")
     )
-
 
     # =========================================
     # SEARCH BY ORDER ID OR PRODUCT NAME
@@ -987,7 +1011,6 @@ def customer_order_list(request):
             Q(order_id__icontains=search_query)
             | Q(items__product_name__icontains=search_query)
         ).distinct()
-
 
     # =========================================
     # FILTER BY DELIVERY / ORDER STATUS
@@ -1003,7 +1026,6 @@ def customer_order_list(request):
 
         delivery_status = ""
 
-
     # =========================================
     # FILTER BY PAYMENT STATUS
     # =========================================
@@ -1017,7 +1039,6 @@ def customer_order_list(request):
     else:
 
         payment_status = ""
-
 
     # =========================================
     # SORT ORDERS
@@ -1039,13 +1060,11 @@ def customer_order_list(request):
         "-order_date"
     )
 
-
     # =========================================
     # TOTAL FILTERED ORDER COUNT
     # =========================================
 
     total_orders = orders.count()
-
 
     # =========================================
     # PAGINATION
@@ -1057,7 +1076,6 @@ def customer_order_list(request):
     page_obj = paginator.get_page(
         request.GET.get("page")
     )
-
 
     # =========================================
     # PRODUCT IMAGE URL
@@ -1098,22 +1116,18 @@ def customer_order_list(request):
             if image_value.startswith(
                 ("http://", "https://", "//")
             ):
-
                 order.first_item_image_url = image_value
 
             # Image path already contains MEDIA_URL
             elif image_value.startswith(media_url):
-
                 order.first_item_image_url = image_value
 
             # Relative media path
             else:
-
                 order.first_item_image_url = (
                     f"{media_url.rstrip('/')}/"
                     f"{image_value.lstrip('/')}"
                 )
-
 
     # =========================================
     # RENDER CUSTOMER ORDER LIST
@@ -1147,12 +1161,10 @@ def customer_order_list(request):
         }
     )
 
-# =========================
+
+# =========================================
 # CUSTOMER ORDER DETAILS
-# =========================
-
-
-
+# =========================================
 
 @login_required(login_url="accounts:customer_login")
 def customer_order_detail(request, order_id):
@@ -1296,15 +1308,10 @@ def customer_order_detail(request, order_id):
         }
     )
 
-# =========================
+
+# =========================================
 # CUSTOMER CANCEL / RETURN REQUEST
-# =========================
-
-
-
-# =========================
-# CUSTOMER CANCEL / RETURN REQUEST
-# =========================
+# =========================================
 
 @login_required(login_url="accounts:customer_login")
 def customer_order_request(request, order_id, request_type):
@@ -1733,7 +1740,6 @@ def customer_invoice_preview(request, order_id):
             "invoice_number": f"INV-{order.order_id}",
         }
     )
-
 
 
 # =========================================

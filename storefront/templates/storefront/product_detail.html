@@ -92,14 +92,10 @@
                     ₹{{ product.selling_price }}
                 </span>
 
-                {% if product.discount_percentage > 0 %}
-                    <del class="original-price">
-                        ₹{{ product.original_price }}
-                    </del>
-
-                    <span class="discount-badge">
-                        {{ product.discount_percentage }}% OFF
-                    </span>
+                {% if pricing.discount_amount > 0 %}
+                    <del class="original-price">₹{{ pricing.base_price }}</del>
+                    <span class="discount-badge">{{ pricing.discount_percentage }}% OFF</span>
+                    {% if pricing.offer %}<p class="offer-label">{{ pricing.offer.name }}</p>{% endif %}
                 {% endif %}
 
             </div>

@@ -195,6 +195,12 @@ class OrderItem(models.Model):
         decimal_places=2
     )
 
+    # Immutable offer snapshot captured when the order is created.
+    offer_name = models.CharField(max_length=120, blank=True)
+    offer_type = models.CharField(max_length=20, blank=True)
+    offer_id = models.PositiveIntegerField(null=True, blank=True)
+    offer_discount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+
     quantity = models.PositiveIntegerField()
 
     created_at = models.DateTimeField(

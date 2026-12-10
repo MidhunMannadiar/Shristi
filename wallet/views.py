@@ -16,7 +16,12 @@ import uuid
 
 from .models import Wallet, WalletTopUp, WalletTransaction
 from .services import credit_wallet
+from django.shortcuts import redirect, get_object_or_404
+from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 
+from .models import ReferralRewardNotification
+from django.views.decorators.http import require_GET
 
 def get_razorpay_client():
     return razorpay.Client(
@@ -245,3 +250,85 @@ def verify_wallet_topup(request):
             "success": False,
             "message": "Unable to verify payment. Please contact support if money was deducted."
         }, status=500)
+
+
+
+@login_required
+@require_GET
+def check_referral_reward_notification(request):
+
+    notification = (
+        ReferralRewardNotification.objects
+        .filter(
+            user=request.user,
+            dismissed_at__isnull=True
+        )
+        .first()
+    )
+
+    if not notification:
+        return JsonResponse({
+            "success": True,
+            "notification": None
+        })
+
+    return JsonResponse({
+        "success": True,
+        "notification": {
+            "id": notification.pk,
+            "amount": str(notification.amount),
+            "reward_type": notification.get_reward_type_display(),
+        }
+    })
+
+@login_required
+@require_POST
+def dismiss_referral_reward_notification(request):
+
+    notification_id = request.POST.get("notification_id")
+
+    notification = get_object_or_404(
+        ReferralRewardNotification,
+        pk=notification_id,
+        user=request.user,
+        dismissed_at__isnull=True
+    )
+
+    notification.dismissed_at = timezone.now()
+
+    notification.save(
+        update_fields=["dismissed_at"]
+    )
+
+    action = request.POST.get("action")
+
+    # AJAX request
+    if request.headers.get("x-requested-with") == "XMLHttpRequest":
+
+        response_data = {
+            "success": True,
+            "redirect_url": None
+        }
+
+        if action == "wallet":
+            from django.urls import reverse
+            response_data["redirect_url"] = reverse(
+                "wallet:wallet_detail"
+            )
+
+        return JsonResponse(response_data)
+
+    # Normal form submission fallback
+    if action == "wallet":
+        return redirect("wallet:wallet_detail")
+
+    next_url = request.POST.get("next", "")
+
+    if url_has_allowed_host_and_scheme(
+        next_url,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure()
+    ):
+        return redirect(next_url)
+
+    return redirect("wallet:wallet_detail")

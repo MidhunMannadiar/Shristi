@@ -121,11 +121,17 @@ class Cart:
 
         for item in cart_items:
 
+            from offers.services import get_product_pricing
+            pricing = get_product_pricing(item.product)
             yield {
                 "product": item.product,
                 "quantity": item.quantity,
-                "unit_price": item.product.selling_price,
-                "total_price": item.subtotal,
+                "unit_price": pricing.selling_price,
+                "base_price": pricing.base_price,
+                "discount_amount": pricing.discount_amount,
+                "discount_percentage": pricing.discount_percentage,
+                "applied_offer": pricing.offer,
+                "total_price": pricing.selling_price * item.quantity,
                 "is_out_of_stock": item.product.stock <= 0,
             }
 
@@ -142,25 +148,15 @@ class Cart:
         return total_quantity or 0
 
     def get_total_price(self):
-        """Calculate the total price of available products only."""
-
-        from django.db.models import (
-            Sum,
-            F,
-            DecimalField,
-            ExpressionWrapper
-        )
-
-        total = CartItem.objects.filter(
+        """Calculate the effective offer price for available products."""
+        from decimal import Decimal
+        total = Decimal("0.00")
+        items = CartItem.objects.filter(
             user=self.user,
-            product__stock__gt=0
-        ).aggregate(
-            total=Sum(
-                ExpressionWrapper(
-                    F("product__selling_price") * F("quantity"),
-                    output_field=DecimalField()
-                )
-            )
-        )["total"]
-
-        return total or 0
+            product__stock__gt=0,
+            product__is_active=True,
+            product__category__is_active=True,
+        ).select_related("product", "product__category")
+        for item in items:
+            total += item.product.selling_price * item.quantity
+        return total.quantize(Decimal("0.01"))

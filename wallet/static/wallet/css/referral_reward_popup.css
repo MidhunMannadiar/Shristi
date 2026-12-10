@@ -1,0 +1,179 @@
+/* =========================================
+   REFERRAL REWARD POPUP
+========================================= */
+
+.referral-reward-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 20px;
+
+    background: rgba(25, 20, 16, 0.58);
+    backdrop-filter: blur(5px);
+
+    animation: referralOverlayFade 0.3s ease;
+}
+
+.referral-reward-modal {
+    position: relative;
+
+    width: 100%;
+    max-width: 440px;
+
+    padding: 42px 32px 36px;
+
+    background: #F8F6F1;
+    border: 1px solid #E3D8C8;
+    border-radius: 18px;
+
+    text-align: center;
+
+    box-shadow: 0 20px 70px rgba(0, 0, 0, 0.2);
+
+    animation: referralModalAppear 0.35s ease;
+}
+
+.referral-reward-close {
+    position: absolute;
+    top: 14px;
+    right: 17px;
+
+    width: 34px;
+    height: 34px;
+
+    border: none;
+    border-radius: 50%;
+
+    background: transparent;
+    color: #755B46;
+
+    font-size: 27px;
+    line-height: 1;
+
+    cursor: pointer;
+
+    transition: background 0.2s ease;
+}
+
+.referral-reward-close:hover {
+    background: #E3D8C8;
+}
+
+.referral-reward-icon {
+    width: 72px;
+    height: 72px;
+
+    margin: 0 auto 20px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 50%;
+
+    background: #E8F0E5;
+    color: #527B4D;
+
+    font-size: 29px;
+}
+
+.referral-reward-label {
+    margin-bottom: 10px;
+
+    color: #A89580;
+
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 2px;
+}
+
+.referral-reward-modal h2 {
+    margin: 0 0 15px;
+
+    color: #49382C;
+
+    font-family: "Cormorant Garamond", serif;
+    font-size: 30px;
+    font-weight: 600;
+}
+
+.referral-reward-amount {
+    margin-bottom: 15px;
+
+    color: #527B4D;
+
+    font-size: 36px;
+    font-weight: 600;
+}
+
+.referral-reward-modal p {
+    margin: 0 auto 27px;
+    max-width: 320px;
+
+    color: #755B46;
+
+    font-size: 14px;
+    line-height: 1.7;
+}
+
+.referral-reward-wallet-button {
+    width: 100%;
+    min-height: 48px;
+
+    border: none;
+    border-radius: 7px;
+
+    background: #49382C;
+    color: #FFFFFF;
+
+    font-family: "Jost", sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+
+    cursor: pointer;
+
+    transition: background 0.2s ease;
+}
+
+.referral-reward-wallet-button:hover {
+    background: #755B46;
+}
+
+@keyframes referralOverlayFade {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes referralModalAppear {
+    from {
+        opacity: 0;
+        transform: translateY(15px) scale(0.97);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@media (max-width: 480px) {
+
+    .referral-reward-modal {
+        padding: 38px 22px 28px;
+    }
+
+    .referral-reward-modal h2 {
+        font-size: 26px;
+    }
+
+}

@@ -28,8 +28,11 @@
     <link rel="stylesheet" href="{% static 'admin/css/image_cropper.css' %}">
     <link
     rel="stylesheet"
-    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
->
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=Jost:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
     {% block extra_css %}{% endblock %}
 </head>
@@ -91,6 +94,12 @@
 
     <span class="nav-link-text">Sales Reports</span>
 </a>
+
+                <a href="{% url 'offers:dashboard' %}"
+                   class="nav-link {% if request.resolver_match.namespace == 'offers' %}active{% endif %}">
+                    <span class="nav-icon">％</span>
+                    <span>Offers & Referrals</span>
+                </a>
 
                 <a href="{% url 'accounts:customer_list' %}"
                    class="nav-link {% if request.resolver_match.url_name == 'customer_list' %}active{% endif %}">

@@ -57,14 +57,27 @@ class Product(models.Model):
 
     description = models.TextField()
 
-    original_price = models.DecimalField(
+    # The single catalog price. Discounts are managed by the offers app.
+    base_price = models.DecimalField(
         max_digits=10,
-        decimal_places=2
+        decimal_places=2,
+        default=0,
     )
 
-    selling_price = models.DecimalField(
+    # Retained as legacy storage during migration/backward compatibility.
+    # New product forms and pricing logic do not use these values.
+    legacy_original_price = models.DecimalField(
         max_digits=10,
-        decimal_places=2
+        decimal_places=2,
+        default=0,
+        editable=False,
+    )
+
+    legacy_selling_price = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=0,
+        editable=False,
     )
 
     stock = models.PositiveIntegerField(default=0)
@@ -89,17 +102,32 @@ class Product(models.Model):
         super().save(*args, **kwargs)
 
     @property
+    def original_price(self):
+        """Compatibility alias: the catalog/base price."""
+        return self.base_price
+
+    @property
+    def pricing(self):
+        from offers.services import get_product_pricing
+        return get_product_pricing(self)
+
+    @property
+    def selling_price(self):
+        """Current effective price after the best applicable offer."""
+        return self.pricing.selling_price
+
+    @property
+    def applied_offer(self):
+        return self.pricing.offer
+
+    @property
     def discount_percentage(self):
-
-        if self.original_price > self.selling_price:
-            discount = (
-                (self.original_price - self.selling_price)
-                / self.original_price
-            ) * 100
-
-            return round(discount)
-
-        return 0
+        if not self.base_price:
+            return 0
+        discount = self.base_price - self.selling_price
+        if discount <= 0:
+            return 0
+        return round((discount / self.base_price) * 100)
 
     def __str__(self):
         return self.name

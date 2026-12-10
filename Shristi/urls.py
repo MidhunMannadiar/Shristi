@@ -32,6 +32,7 @@ urlpatterns = [
     path("orders/",include("orders.customer_urls")),
     path("", include("coupons.urls")),
     path("wallet/", include("wallet.urls")),
+    path("", include("offers.urls")),
 ]
 if settings.DEBUG:
     urlpatterns += static(

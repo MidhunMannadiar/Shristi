@@ -1,0 +1,440 @@
+
+{% extends "storefront/base.html" %}
+{% load static %}
+
+{% block title %}Refer a Friend | Shristi{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'offers/css/referral_center.css' %}">
+{% endblock %}
+
+{% block content %}
+
+<div class="referral-page">
+
+    <!-- Hero Section -->
+    <section class="referral-hero">
+        <div class="referral-hero-content">
+
+            <span class="referral-eyebrow">SHRISTI COMMUNITY</span>
+
+            <h1>Good Things Are<br>Meant to Be Shared.</h1>
+
+            <p>
+                Share the joy of handcrafted treasures with your loved ones.
+                Invite a friend to Shristi and earn wallet rewards when
+                their first qualifying order is delivered.
+            </p>
+
+            <a href="#referral-details" class="referral-primary-btn">
+                Start Sharing
+                <span>→</span>
+            </a>
+
+        </div>
+
+        <div class="referral-hero-decoration">
+            <div class="referral-circle circle-one"></div>
+            <div class="referral-circle circle-two"></div>
+            <div class="referral-decoration-text">
+                SHARE<br>THE JOY
+            </div>
+        </div>
+    </section>
+
+
+    <!-- Referral Statistics -->
+    <section class="referral-stats">
+
+        <div class="referral-stat-card">
+            <div class="stat-icon">♧</div>
+
+            <div>
+                <span class="stat-label">Your Referrals</span>
+                <h2>{{ referrals|length }}</h2>
+                <span class="stat-description">Friends invited</span>
+            </div>
+        </div>
+
+        <div class="referral-stat-card">
+            <div class="stat-icon">✦</div>
+
+            <div>
+                <span class="stat-label">Successful Referrals</span>
+                <h2>{{ rewarded_count }}</h2>
+                <span class="stat-description">Rewards successfully issued</span>
+            </div>
+        </div>
+
+        <div class="referral-stat-card">
+            <div class="stat-icon">₹</div>
+
+            <div>
+                <span class="stat-label">Referral Rewards</span>
+                <h2>{{ rewarded_count }}</h2>
+                <span class="stat-description">Successful reward transactions</span>
+            </div>
+        </div>
+
+    </section>
+
+
+    <!-- Referral Details -->
+    <section class="referral-details" id="referral-details">
+
+        <div class="referral-details-heading">
+
+            <span class="referral-eyebrow">
+                YOUR PERSONAL INVITATION
+            </span>
+
+            <h2>Share Shristi With Your Friends</h2>
+
+            <p>
+                Your personal referral code and link are ready to share.
+            </p>
+
+        </div>
+
+
+        <div class="referral-share-card">
+
+            <!-- Referral Code -->
+            <div class="referral-code-section">
+
+                <label>Your Referral Code</label>
+
+                <div class="referral-code-box">
+
+                    <span id="referral-code">
+                        {{ referral_code }}
+                    </span>
+
+                    <button
+                        type="button"
+                        class="copy-btn"
+                        onclick="copyReferralCode()"
+                    >
+                        Copy Code
+                    </button>
+
+                </div>
+
+            </div>
+
+
+            <!-- Referral Link -->
+            <div class="referral-link-section">
+
+                <label>Your Personal Referral Link</label>
+
+                <div class="referral-link-box">
+
+                    <input
+                        type="text"
+                        id="referral-link"
+                        value="{{ referral_url }}"
+                        readonly
+                    >
+
+                    <button
+                        type="button"
+                        class="copy-btn"
+                        onclick="copyReferralLink()"
+                    >
+                        Copy Link
+                    </button>
+
+                </div>
+
+            </div>
+
+
+            <p class="referral-share-note">
+                Share your referral link with friends. Your referral will
+                be recorded when they visit the link and create an account.
+                Rewards are credited according to the referral programme
+                after their qualifying order is delivered.
+            </p>
+
+
+            <!-- WhatsApp Sharing -->
+            <div class="referral-share-actions">
+
+                <button
+                    type="button"
+                    class="share-whatsapp-btn"
+                    onclick="shareReferralWhatsApp()"
+                >
+                    <span>◉</span>
+                    Share on WhatsApp
+                </button>
+
+            </div>
+
+
+            <p
+                class="copy-message"
+                id="copy-message"
+                aria-live="polite"
+            ></p>
+
+        </div>
+
+    </section>
+
+
+    <!-- Referral History -->
+    <section class="referral-history">
+
+        <div class="referral-history-heading">
+
+            <div>
+                <span class="referral-eyebrow">YOUR NETWORK</span>
+
+                <h2>Referral History</h2>
+
+                <p>
+                    Track your invited friends and referral progress.
+                </p>
+            </div>
+
+        </div>
+
+
+        <div class="referral-table-wrapper">
+
+            <table class="referral-table">
+
+                <thead>
+                    <tr>
+                        <th>Friend</th>
+                        <th>Status</th>
+                        <th>Referral Progress</th>
+                    </tr>
+                </thead>
+
+
+                <tbody>
+
+                    {% for referral in referrals %}
+
+                    <tr>
+
+                        <!-- Referred Customer -->
+                        <td>
+
+                            <div class="referral-friend">
+
+                                <div class="friend-avatar">
+
+                                    {{ referral.referred_user.first_name|default:referral.referred_user.email|first|upper }}
+
+                                </div>
+
+                                <div>
+
+                                    <strong>
+                                        {{ referral.referred_user.get_full_name|default:referral.referred_user.email }}
+                                    </strong>
+
+                                    <span>
+                                        {{ referral.referred_user.email }}
+                                    </span>
+
+                                </div>
+
+                            </div>
+
+                        </td>
+
+
+                        <!-- Referral Status -->
+                        <td>
+
+                            <span class="status-badge
+                                {% if referral.status == 'rewarded' %}
+                                    status-success
+                                {% elif referral.status == 'pending' %}
+                                    status-pending
+                                {% else %}
+                                    status-other
+                                {% endif %}
+                            ">
+
+                                {{ referral.get_status_display }}
+
+                            </span>
+
+                        </td>
+
+
+                        <!-- Referral Progress -->
+                        <td>
+
+                            {% if referral.qualifying_order %}
+                                <span class="referral-progress">
+                                    Qualifying order recorded
+                                </span>
+                            {% else %}
+                                <span class="referral-progress">
+                                    Waiting for qualifying order
+                                </span>
+                            {% endif %}
+
+                        </td>
+
+                    </tr>
+
+
+                    {% empty %}
+
+                    <tr>
+
+                        <td colspan="3">
+
+                            <div class="referral-empty">
+
+                                <div class="empty-icon">✦</div>
+
+                                <h3>
+                                    Your referral journey starts here
+                                </h3>
+
+                                <p>
+                                    You haven't invited anyone yet.
+                                    Share your personal referral link
+                                    and start earning rewards.
+                                </p>
+
+                            </div>
+
+                        </td>
+
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </section>
+
+</div>
+
+
+<!-- Referral JavaScript -->
+<script>
+
+function showCopyMessage(message) {
+
+    const messageElement =
+        document.getElementById("copy-message");
+
+    messageElement.textContent = message;
+
+    clearTimeout(window.referralMessageTimer);
+
+    window.referralMessageTimer = setTimeout(() => {
+
+        messageElement.textContent = "";
+
+    }, 2500);
+
+}
+
+
+async function copyText(text, successMessage) {
+
+    try {
+
+        await navigator.clipboard.writeText(text);
+
+        showCopyMessage(successMessage);
+
+    } catch (error) {
+
+        const temporaryInput =
+            document.createElement("textarea");
+
+        temporaryInput.value = text;
+
+        temporaryInput.style.position = "fixed";
+        temporaryInput.style.opacity = "0";
+
+        document.body.appendChild(temporaryInput);
+
+        temporaryInput.select();
+
+        const copied = document.execCommand("copy");
+
+        temporaryInput.remove();
+
+        showCopyMessage(
+            copied
+                ? successMessage
+                : "Unable to copy. Please copy manually."
+        );
+
+    }
+
+}
+
+
+function copyReferralCode() {
+
+    const code = document
+        .getElementById("referral-code")
+        .textContent
+        .trim();
+
+    copyText(
+        code,
+        "Referral code copied successfully!"
+    );
+
+}
+
+
+function copyReferralLink() {
+
+    const link = document
+        .getElementById("referral-link")
+        .value;
+
+    copyText(
+        link,
+        "Referral link copied successfully!"
+    );
+
+}
+
+
+function shareReferralWhatsApp() {
+
+    const link = document
+        .getElementById("referral-link")
+        .value;
+
+    const message =
+        "Discover beautiful handcrafted products at Shristi! " +
+        "Join using my referral link: " + link;
+
+    const whatsappURL =
+        "https://wa.me/?text=" +
+        encodeURIComponent(message);
+
+    window.open(
+        whatsappURL,
+        "_blank",
+        "noopener,noreferrer"
+    );
+
+}
+
+</script>
+
+{% endblock %}

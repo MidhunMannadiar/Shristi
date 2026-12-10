@@ -14,7 +14,7 @@ class ProductAdmin(admin.ModelAdmin):
     list_display = (
         'name',
         'category',
-        'selling_price',
+        'base_price',
         'stock',
         'is_active',
     )

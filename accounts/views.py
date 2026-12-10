@@ -1132,6 +1132,11 @@ def set_password(request):
             is_active=True
         )
 
+        referral_code = request.session.pop("shristi_referral_code", None)
+        if referral_code:
+            from offers.referrals import attach_referral_to_new_customer
+            attach_referral_to_new_customer(user, referral_code)
+
         login(
             request,
             user,
@@ -1146,7 +1151,7 @@ def set_password(request):
             "Your Shristi account has been created successfully!"
         )
 
-        return redirect("storefront:store")
+        return redirect("storefront:shop")
 
     return render(
         request,

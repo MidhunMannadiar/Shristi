@@ -434,11 +434,8 @@
                                 </span>
 
                                 {% if product.discount_percentage > 0 %}
-
-                                    <span class="original-price">
-                                        ₹{{ product.original_price }}
-                                    </span>
-
+                                    <span class="original-price">₹{{ product.original_price }}</span>
+                                    {% if product.applied_offer %}<small class="offer-label">{{ product.applied_offer.name }}</small>{% endif %}
                                 {% endif %}
 
                             </div>

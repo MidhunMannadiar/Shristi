@@ -1,3 +1,4 @@
+
 {% load static %}
 
 <!DOCTYPE html>
@@ -11,43 +12,76 @@
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+    <link
+        href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=Jost:wght@300;400;500;600&display=swap"
+        rel="stylesheet"
+    >
 
     <!-- Customer-side CSS -->
-    <link rel="stylesheet" href="{% static 'storefront/css/style.css' %}">
+    <link
+        rel="stylesheet"
+        href="{% static 'storefront/css/style.css' %}"
+    >
 
-    <link rel="stylesheet"
-      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+    <!-- Font Awesome -->
+    <link
+        rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
+    >
 
+    <!-- Referral Reward Popup CSS -->
+    <link
+        rel="stylesheet"
+        href="{% static 'wallet/css/referral_reward_popup.css' %}"
+    >
 
     {% block extra_css %}{% endblock %}
+
 </head>
 
 <body>
 
     <!-- ================= HEADER ================= -->
+
     <header class="site-header">
 
         <div class="header-container">
 
             <!-- Logo -->
             <div class="header-logo">
+
                 <a href="{% url 'storefront:home' %}">
-                    <img src="{% static 'storefront/images/Shristi_logo.png' %}"
-                         alt="Shristi Handmade Decor">
+
+                    <img
+                        src="{% static 'storefront/images/Shristi_logo.png' %}"
+                        alt="Shristi Handmade Decor"
+                    >
+
                 </a>
+
             </div>
+
 
             <!-- Main Navigation -->
             <nav class="main-navigation">
-                <a href="{% url 'storefront:home' %}" class="nav-link {% if request.resolver_match.url_name == 'home' %}active{% endif %}">
+
+                <a
+                    href="{% url 'storefront:home' %}"
+                    class="nav-link {% if request.resolver_match.url_name == 'home' %}active{% endif %}"
+                >
                     Home
                 </a>
 
-                <a href="{% url 'storefront:shop' %}" class="nav-link {% if request.resolver_match.url_name == 'shop' %}active{% endif %}">
+                <a
+                    href="{% url 'storefront:shop' %}"
+                    class="nav-link {% if request.resolver_match.url_name == 'shop' %}active{% endif %}"
+                >
                     Shop
                 </a>
+
             </nav>
+
 
             <!-- Header Actions -->
             <div class="header-actions">
@@ -55,11 +89,13 @@
                 <!-- Search -->
                 {% if request.resolver_match.url_name != 'shop' %}
 
-                    <button type="button"
-                            class="header-icon search-toggle"
-                            id="searchToggle"
-                            aria-label="Open search"
-                            aria-expanded="false">
+                    <button
+                        type="button"
+                        class="header-icon search-toggle"
+                        id="searchToggle"
+                        aria-label="Open search"
+                        aria-expanded="false"
+                    >
 
                         <svg viewBox="0 0 24 24" aria-hidden="true">
                             <circle cx="11" cy="11" r="7"></circle>
@@ -70,82 +106,119 @@
 
                 {% endif %}
 
-                
-               <!-- Wishlist -->
-                <a href="{% url 'wishlist:wishlist_detail' %}"
-                class="header-icon"
-                aria-label="Wishlist">
+
+                <!-- Wishlist -->
+                <a
+                    href="{% url 'wishlist:wishlist_detail' %}"
+                    class="header-icon"
+                    aria-label="Wishlist"
+                >
 
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z"></path>
                     </svg>
 
                     {% if wishlist_count %}
-                        <span class="wishlist-count">{{ wishlist_count }}</span>
+                        <span class="wishlist-count">
+                            {{ wishlist_count }}
+                        </span>
                     {% endif %}
 
                 </a>
 
 
                 <!-- Shopping Bag -->
-                <a href="{% url 'cart:cart_detail' %}" class="header-icon" aria-label="Shopping bag">
+                <a
+                    href="{% url 'cart:cart_detail' %}"
+                    class="header-icon"
+                    aria-label="Shopping bag"
+                >
 
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M5 8h14l1 13H4L5 8Z"></path>
                         <path d="M9 8V6a3 3 0 0 1 6 0v2"></path>
                     </svg>
-                  {% if cart_count %}
-        <span class="cart-count">{{ cart_count }}</span>
-    {% endif %}
-</a>
+
+                    {% if cart_count %}
+                        <span class="cart-count">
+                            {{ cart_count }}
+                        </span>
+                    {% endif %}
+
+                </a>
+
 
                 <!-- Profile -->
-                <a href="{% url 'accounts:customer_profile' %}"
-
-                   class="header-icon"
-                   aria-label="My account">
+                <a
+                    href="{% url 'accounts:customer_profile' %}"
+                    class="header-icon"
+                    aria-label="My account"
+                >
 
                     <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <circle cx="12" cy="8" r="4"></circle>  
+                        <circle cx="12" cy="8" r="4"></circle>
                         <path d="M4 21a8 8 0 0 1 16 0"></path>
                     </svg>
 
+                </a>
+
+
+                <!-- Refer a Friend -->
+                <a
+                    href="{% url 'offers:referral_center' %}"
+                    class="header-icon"
+                    aria-label="Refer a friend"
+                >
+                    Refer
                 </a>
 
             </div>
 
         </div>
 
-        <!-- Expandable Search -->
-        <div class="search-panel {% if request.resolver_match.url_name == 'shop' %}shop-search{% endif %}"
-            id="searchPanel">
 
-            <form action="{% url 'storefront:shop' %}"
+        <!-- Expandable Search -->
+        <div
+            class="search-panel {% if request.resolver_match.url_name == 'shop' %}shop-search{% endif %}"
+            id="searchPanel"
+        >
+
+            <form
+                action="{% url 'storefront:shop' %}"
                 method="GET"
                 class="search-form"
-                autocomplete="off">
+                autocomplete="off"
+            >
 
-                <input type="search"
+                <input
+                    type="search"
                     name="q"
                     id="liveSearchInput"
                     placeholder="Search handmade products..."
                     aria-label="Search products and categories"
-                    value="{{ request.GET.q|default:'' }}">
+                    value="{{ request.GET.q|default:'' }}"
+                >
+
 
                 <!-- Live Search Suggestions -->
-                <div class="search-suggestions"
-                id="searchSuggestions"
-                role="listbox"
-                aria-label="Product suggestions"
-                hidden>
+                <div
+                    class="search-suggestions"
+                    id="searchSuggestions"
+                    role="listbox"
+                    aria-label="Product suggestions"
+                    hidden
+                >
 
-                <div class="search-suggestion-message"
-                    id="searchLoading"
-                    hidden>
-                    Searching...
+                    <div
+                        class="search-suggestion-message"
+                        id="searchLoading"
+                        hidden
+                    >
+                        Searching...
+                    </div>
+
                 </div>
 
-            </div>
 
                 <button type="submit">
                     Search
@@ -158,36 +231,80 @@
     </header>
 
 
-<!-- ================= POPUP NOTIFICATIONS ================= -->
-{% if messages %}
-    <div class="notification-container" id="notificationContainer">
+    <!-- ================= POPUP NOTIFICATIONS ================= -->
 
-        {% for message in messages %}
-            <div class="notification notification-{{ message.tags }}">
-                <span class="notification-icon">
-                    {% if 'success' in message.tags %}
-                        <i class="fa-solid fa-circle-check"></i>
-                    {% elif 'error' in message.tags %}
-                        <i class="fa-solid fa-circle-exclamation"></i>
-                    {% elif 'warning' in message.tags %}
-                        <i class="fa-solid fa-triangle-exclamation"></i>
-                    {% else %}
-                        <i class="fa-solid fa-circle-info"></i>
-                    {% endif %}
-                </span>
+    {% if messages %}
 
-                <span class="notification-text">
-                    {{ message }}
-                </span>
-            </div>
-        {% endfor %}
+        <div
+            class="notification-container"
+            id="notificationContainer"
+        >
 
-    </div>
-{% endif %}
+            {% for message in messages %}
 
+                <div class="notification notification-{{ message.tags }}">
+
+                    <span class="notification-icon">
+
+                        {% if 'success' in message.tags %}
+
+                            <i class="fa-solid fa-circle-check"></i>
+
+                        {% elif 'error' in message.tags %}
+
+                            <i class="fa-solid fa-circle-exclamation"></i>
+
+                        {% elif 'warning' in message.tags %}
+
+                            <i class="fa-solid fa-triangle-exclamation"></i>
+
+                        {% else %}
+
+                            <i class="fa-solid fa-circle-info"></i>
+
+                        {% endif %}
+
+                    </span>
+
+
+                    <span class="notification-text">
+                        {{ message }}
+                    </span>
+
+                </div>
+
+            {% endfor %}
+
+        </div>
+
+    {% endif %}
+
+
+    <!-- ================= AJAX REFERRAL REWARD POPUP ================= -->
+
+    {% if user.is_authenticated %}
+
+        <!-- JavaScript will dynamically insert the referral popup here -->
+        <div
+            id="referralRewardContainer"
+            data-check-url="{% url 'wallet:check_referral_reward_notification' %}"
+            data-dismiss-url="{% url 'wallet:dismiss_referral_reward_notification' %}"
+            data-wallet-url="{% url 'wallet:wallet_detail' %}"
+        ></div>
+
+
+        <!-- CSRF Token for AJAX Requests -->
+        <form id="referralCsrfForm" hidden>
+
+            {% csrf_token %}
+
+        </form>
+
+    {% endif %}
 
 
     <!-- ================= PAGE CONTENT ================= -->
+
     <main class="page-content">
 
         {% block content %}
@@ -197,68 +314,107 @@
 
 
     <!-- ================= FOOTER ================= -->
-    
-<!-- ================= FOOTER ================= -->
 
-<footer class="site-footer">
+    <footer class="site-footer">
 
-    <div class="footer-container">
+        <div class="footer-container">
 
-        <!-- Logo -->
-        <div class="footer-logo">
-            <a href="{% url 'storefront:home' %}">
-                <img src="{% static 'storefront/images/Shristi_logo.png' %}"
-                     alt="Shristi Handmade Decor">
-            </a>
-        </div>
 
-        <!-- Brand Description -->
-        <p class="footer-description">
-            Thoughtfully handcrafted pieces that bring warmth,
-            character and timeless beauty into your home.
-        </p>
+            <!-- Logo -->
+            <div class="footer-logo">
 
-        <!-- Navigation -->
-        <nav class="footer-links" aria-label="Footer navigation">
-            <a href="{% url 'storefront:home' %}">Home</a>
-            <a href="{% url 'storefront:shop' %}">Shop</a>
-            <a href="#contact">Contact</a>
-        </nav>
+                <a href="{% url 'storefront:home' %}">
 
-        <!-- Social Links -->
-        <div class="footer-social">
+                    <img
+                        src="{% static 'storefront/images/Shristi_logo.png' %}"
+                        alt="Shristi Handmade Decor"
+                    >
 
-            <a href="#" aria-label="Instagram">
-                <i class="fa-brands fa-instagram"></i>
-            </a>
+                </a>
 
-            <a href="#" aria-label="Facebook">
-                <i class="fa-brands fa-facebook-f"></i>
-            </a>
+            </div>
 
-            <a href="mailto:your-email@example.com"
-               aria-label="Email">
-                <i class="fa-regular fa-envelope"></i>
-            </a>
 
-        </div>
+            <!-- Brand Description -->
+            <p class="footer-description">
 
-        <!-- Copyright -->
-        <div class="footer-bottom">
-            <p>
-                &copy; {% now "Y" %} Shristi.
-                All rights reserved.
+                Thoughtfully handcrafted pieces that bring warmth,
+                character and timeless beauty into your home.
+
             </p>
+
+
+            <!-- Navigation -->
+            <nav
+                class="footer-links"
+                aria-label="Footer navigation"
+            >
+
+                <a href="{% url 'storefront:home' %}">
+                    Home
+                </a>
+
+                <a href="{% url 'storefront:shop' %}">
+                    Shop
+                </a>
+
+                <a href="#contact">
+                    Contact
+                </a>
+
+            </nav>
+
+
+            <!-- Social Links -->
+            <div class="footer-social">
+
+                <a href="#" aria-label="Instagram">
+                    <i class="fa-brands fa-instagram"></i>
+                </a>
+
+                <a href="#" aria-label="Facebook">
+                    <i class="fa-brands fa-facebook-f"></i>
+                </a>
+
+                <a
+                    href="mailto:your-email@example.com"
+                    aria-label="Email"
+                >
+                    <i class="fa-regular fa-envelope"></i>
+                </a>
+
+            </div>
+
+
+            <!-- Copyright -->
+            <div class="footer-bottom">
+
+                <p>
+
+                    &copy; {% now "Y" %} Shristi.
+                    All rights reserved.
+
+                </p>
+
+            </div>
+
         </div>
 
-    </div>
-
-</footer>
+    </footer>
 
 
+    <!-- ================= CUSTOMER JAVASCRIPT ================= -->
 
-    <!-- Customer-side JavaScript -->
     <script src="{% static 'storefront/js/main.js' %}"></script>
+
+
+    <!-- AJAX Referral Reward Notifications -->
+    {% if user.is_authenticated %}
+
+        <script src="{% static 'wallet/js/referral_reward_notifications.js' %}"></script>
+
+    {% endif %}
+
 
     {% block extra_js %}{% endblock %}
 

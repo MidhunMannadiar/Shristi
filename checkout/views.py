@@ -1048,26 +1048,12 @@ def create_pending_order(
                     "available in the requested quantity."
                 )
 
-            original_total += (
-                product.original_price * quantity
-            )
-
-            product_total += (
-                product.selling_price * quantity
-            )
-
-            discount_total += (
-                max(
-                    product.original_price
-                    - product.selling_price,
-                    Decimal("0.00")
-                )
-                * quantity
-            )
-
-            order_items_data.append(
-                (product, quantity)
-            )
+            from offers.services import get_product_pricing
+            pricing = get_product_pricing(product)
+            original_total += pricing.base_price * quantity
+            product_total += pricing.selling_price * quantity
+            discount_total += pricing.discount_amount * quantity
+            order_items_data.append((product, quantity, pricing))
 
         shipping_charge = (
             Decimal("0.00")
@@ -1136,7 +1122,7 @@ def create_pending_order(
             status=Order.OrderStatus.PENDING,
         )
 
-        for product, quantity in order_items_data:
+        for product, quantity, pricing in order_items_data:
 
             OrderItem.objects.create(
                 order=order,
@@ -1152,8 +1138,12 @@ def create_pending_order(
                     else ""
                 ),
 
-                original_price=product.original_price,
-                selling_price=product.selling_price,
+                original_price=pricing.base_price,
+                selling_price=pricing.selling_price,
+                offer_name=pricing.offer.name if pricing.offer else "",
+                offer_type=pricing.offer_type or "",
+                offer_id=pricing.offer.pk if pricing.offer else None,
+                offer_discount=pricing.discount_amount,
                 quantity=quantity,
             )
 
@@ -1296,6 +1286,25 @@ def finalize_paid_order(order, user, cart_source=False):
             "updated_at"
         ]
     )
+
+    # -----------------------------------------------------
+    # UPDATE OFFER USAGE (only after successful payment)
+    # -----------------------------------------------------
+
+    from django.db.models import F
+    from offers.models import ProductOffer, CategoryOffer
+    redeemed_offers = set()
+    for order_item in order_items:
+        if not order_item.offer_id or not order_item.offer_type:
+            continue
+        offer_key = (order_item.offer_type, order_item.offer_id)
+        if offer_key in redeemed_offers:
+            continue
+        redeemed_offers.add(offer_key)
+        offer_model = ProductOffer if order_item.offer_type == "product" else CategoryOffer
+        offer_model.objects.filter(pk=order_item.offer_id).update(
+            usage_count=F("usage_count") + 1
+        )
 
     # -----------------------------------------------------
     # UPDATE COUPON USAGE

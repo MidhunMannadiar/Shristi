@@ -56,6 +56,7 @@ INSTALLED_APPS = [
     'coupons',
     'wallet.apps.WalletConfig',
     'sales_reports',
+    'offers.apps.OffersConfig',
 ]
 
 
@@ -97,6 +98,7 @@ TEMPLATES = [
                 'cart.context_processors.cart_count',
                 'wishlist.context_processors.wishlist_context',
                 'orders.context_processors.admin_pending_order_requests',
+                "wallet.context_processors.referral_reward_notification",
             ],
         },
     },

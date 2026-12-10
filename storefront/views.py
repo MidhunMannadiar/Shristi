@@ -107,22 +107,20 @@ def shop(request):
             Q(category__name__icontains=search_query)
         )
 
-    # Sorting options
+    # Sorting is applied after offer pricing is calculated so that
+    # price sorting reflects the actual customer-facing selling price.
     sort_options = {
         "newest": "-created_at",
         "oldest": "created_at",
-        "price_low": "selling_price",
-        "price_high": "-selling_price",
+        "price_low": "effective_price_ascending",
+        "price_high": "effective_price_descending",
         "name_az": "name",
         "name_za": "-name",
     }
 
     sort_by = request.GET.get("sort", "newest")
-
     if sort_by not in sort_options:
         sort_by = "newest"
-
-    products = products.order_by(sort_options[sort_by])
 
     # Active categories
     categories = Category.objects.filter(
@@ -137,19 +135,9 @@ def shop(request):
             category__id__in=selected_categories
         )
 
-    # Price filtering
+    # Price filtering is based on the effective price after offers.
     min_price = request.GET.get("min_price", "")
     max_price = request.GET.get("max_price", "")
-
-    if min_price:
-        products = products.filter(
-            selling_price__gte=min_price
-        )
-
-    if max_price:
-        products = products.filter(
-            selling_price__lte=max_price
-        )
 
     # Products per page
     per_page_options = [6, 10, 20, 30]
@@ -171,8 +159,37 @@ def shop(request):
     elif availability == "out_of_stock":
         products = products.filter(stock=0)
 
+    # Calculate the effective prices once for this filtered result set.
+    from decimal import Decimal, InvalidOperation
+    product_list = list(products)
+    if min_price:
+        try:
+            minimum = Decimal(min_price)
+            product_list = [p for p in product_list if p.selling_price >= minimum]
+        except InvalidOperation:
+            min_price = ""
+    if max_price:
+        try:
+            maximum = Decimal(max_price)
+            product_list = [p for p in product_list if p.selling_price <= maximum]
+        except InvalidOperation:
+            max_price = ""
+
+    if sort_by == "price_low":
+        product_list.sort(key=lambda p: (p.selling_price, p.name.lower()))
+    elif sort_by == "price_high":
+        product_list.sort(key=lambda p: (p.selling_price, p.name.lower()), reverse=True)
+    elif sort_by == "oldest":
+        product_list.sort(key=lambda p: p.created_at)
+    elif sort_by == "name_az":
+        product_list.sort(key=lambda p: p.name.lower())
+    elif sort_by == "name_za":
+        product_list.sort(key=lambda p: p.name.lower(), reverse=True)
+    else:
+        product_list.sort(key=lambda p: p.created_at, reverse=True)
+
     # Pagination
-    paginator = Paginator(products, per_page)
+    paginator = Paginator(product_list, per_page)
 
     page_number = request.GET.get("page")
     page_obj = paginator.get_page(page_number)
@@ -273,8 +290,12 @@ def product_detail(request, slug):
 
     is_in_wishlist = product in wishlist_products
 
+    from offers.services import get_product_pricing
+    pricing = get_product_pricing(product)
+
     context = {
         "product": product,
+        "pricing": pricing,
         "gallery_images": gallery_images,
         "similar_products": similar_products,
         "is_in_wishlist": is_in_wishlist,
