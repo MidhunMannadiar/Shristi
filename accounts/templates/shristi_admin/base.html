@@ -1,4 +1,3 @@
-
 {% load static %}
 
 <!DOCTYPE html>
@@ -14,10 +13,10 @@
     <link rel="stylesheet" href="{% static 'admin/css/product.css' %}">
     <link rel="stylesheet" href="{% static 'admin/css/customer.css' %}">
     <link rel="stylesheet" href="{% static 'admin/css/categories.css' %}">
-    
+
     <!-- Toast Notification CSS -->
     <link rel="stylesheet" href="{% static 'admin/css/toast.css' %}">
-    
+
     <!-- Order Request Notification CSS -->
     <link rel="stylesheet" href="{% static 'admin/css/order_request_notifications.css' %}">
 
@@ -26,127 +25,214 @@
 
     <!-- Custom Image Cropper CSS -->
     <link rel="stylesheet" href="{% static 'admin/css/image_cropper.css' %}">
-    <link
-    rel="stylesheet"
-    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
 
+    <!-- Font Awesome -->
+    <link
+        rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
+    >
+
+    <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=Jost:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+    <link
+        href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=Jost:wght@300;400;500;600;700&display=swap"
+        rel="stylesheet"
+    >
 
     {% block extra_css %}{% endblock %}
+
 </head>
 
 <body>
 
     <div class="admin-layout">
 
-        <!-- Sidebar -->
+        <!-- ================= SIDEBAR ================= -->
+
         <aside class="sidebar" id="sidebar">
 
+            <!-- Brand -->
             <div class="sidebar-brand">
+
                 <h1>Shristi</h1>
                 <span>ADMIN PANEL</span>
+
             </div>
 
+
+            <!-- Sidebar Navigation -->
             <nav class="sidebar-navigation">
 
+                <!-- Main Menu -->
                 <p class="nav-heading">MAIN MENU</p>
 
-                <a href="{% url 'accounts:admin_dashboard' %}"
-                   class="nav-link {% if request.resolver_match.url_name == 'admin_dashboard' %}active{% endif %}">
-                    <span class="nav-icon">⌂</span>
+                <a
+                    href="{% url 'accounts:admin_dashboard' %}"
+                    class="nav-link {% if request.resolver_match.url_name == 'admin_dashboard' %}active{% endif %}"
+                >
+                    <span class="nav-icon">
+                        <i class="fa-solid fa-gauge-high"></i>
+                    </span>
+
                     <span>Dashboard</span>
                 </a>
 
+
+                <!-- Catalog -->
                 <p class="nav-heading">CATALOG</p>
 
-                <a href="{% url 'products:product_list' %}"
-                   class="nav-link {% if request.resolver_match.url_name == 'product_list' %}active{% endif %}">
-                    <span class="nav-icon">▦</span>
+                <a
+                    href="{% url 'products:product_list' %}"
+                    class="nav-link {% if request.resolver_match.url_name == 'product_list' %}active{% endif %}"
+                >
+                    <span class="nav-icon">
+                        <i class="fa-solid fa-box"></i>
+                    </span>
+
                     <span>Products</span>
                 </a>
 
-                <a href="{% url 'products:category_list' %}"
-                   class="nav-link {% if request.resolver_match.url_name == 'category_list' %}active{% endif %}">
-                    <span class="nav-icon">▤</span>
+
+                <a
+                    href="{% url 'products:category_list' %}"
+                    class="nav-link {% if request.resolver_match.url_name == 'category_list' %}active{% endif %}"
+                >
+                    <span class="nav-icon">
+                        <i class="fa-solid fa-layer-group"></i>
+                    </span>
+
                     <span>Categories</span>
                 </a>
 
+
+                <!-- Management -->
                 <p class="nav-heading">MANAGEMENT</p>
 
-              <a
-    href="{% url 'orders:admin_order_list' %}"
-    class="nav-link {% if request.resolver_match.url_name == 'admin_order_list' or request.resolver_match.url_name == 'admin_order_detail' %}active{% endif %}"
->
-    <span class="nav-icon">▣</span>
+                <a
+                    href="{% url 'orders:admin_order_list' %}"
+                    class="nav-link {% if request.resolver_match.url_name == 'admin_order_list' or request.resolver_match.url_name == 'admin_order_detail' %}active{% endif %}"
+                >
+                    <span class="nav-icon">
+                        <i class="fa-solid fa-clipboard-list"></i>
+                    </span>
 
-    <span>Orders</span>
+                    <span>Orders</span>
 
-    {% if admin_pending_order_requests_count > 0 %}
-        <span class="order-notification-badge">
-            {{ admin_pending_order_requests_count }}
-        </span>
-    {% endif %}
-</a>
-                <a href="{% url 'sales_reports:sales_report' %}"
-   class="nav-link {% if request.resolver_match.namespace == 'sales_reports' %}active{% endif %}">
+                    {% if admin_pending_order_requests_count > 0 %}
+                        <span class="order-notification-badge">
+                            {{ admin_pending_order_requests_count }}
+                        </span>
+                    {% endif %}
 
-    <span class="nav-link-text">Sales Reports</span>
-</a>
+                </a>
 
-                <a href="{% url 'offers:dashboard' %}"
-                   class="nav-link {% if request.resolver_match.namespace == 'offers' %}active{% endif %}">
-                    <span class="nav-icon">％</span>
+
+                <a
+                    href="{% url 'sales_reports:sales_report' %}"
+                    class="nav-link {% if request.resolver_match.namespace == 'sales_reports' %}active{% endif %}"
+                >
+                    <span class="nav-icon">
+                        <i class="fa-solid fa-chart-line"></i>
+                    </span>
+
+                    <span>Sales Reports</span>
+                </a>
+
+
+                <a
+                    href="{% url 'offers:dashboard' %}"
+                    class="nav-link {% if request.resolver_match.namespace == 'offers' %}active{% endif %}"
+                >
+                    <span class="nav-icon">
+                        <i class="fa-solid fa-tags"></i>
+                    </span>
+
                     <span>Offers & Referrals</span>
                 </a>
 
-                <a href="{% url 'accounts:customer_list' %}"
-                   class="nav-link {% if request.resolver_match.url_name == 'customer_list' %}active{% endif %}">
-                    <span class="nav-icon">♙</span>
+
+                <a
+                    href="{% url 'accounts:customer_list' %}"
+                    class="nav-link {% if request.resolver_match.url_name == 'customer_list' %}active{% endif %}"
+                >
+                    <span class="nav-icon">
+                        <i class="fa-solid fa-users"></i>
+                    </span>
+
                     <span>Customers</span>
                 </a>
 
             </nav>
 
+
+            <!-- Sidebar Bottom -->
             <div class="sidebar-bottom">
 
-                <form method="POST" action="{% url 'accounts:admin_logout' %}">
+                <form
+                    method="POST"
+                    action="{% url 'accounts:admin_logout' %}"
+                >
                     {% csrf_token %}
 
                     <button type="submit" class="logout-button">
-                        <span class="nav-icon">↪</span>
+
+                        <span class="nav-icon">
+                            <i class="fa-solid fa-right-from-bracket"></i>
+                        </span>
+
                         <span>Logout</span>
+
                     </button>
+
                 </form>
 
             </div>
 
         </aside>
 
-        <!-- Main Content -->
+
+        <!-- ================= MAIN CONTENT ================= -->
+
         <div class="main-wrapper">
 
+            <!-- Topbar -->
             <header class="topbar">
 
-                <button type="button" class="menu-toggle" id="menuToggle">
-                    ☰
+                <button
+                    type="button"
+                    class="menu-toggle"
+                    id="menuToggle"
+                    aria-label="Toggle sidebar"
+                >
+                    <i class="fa-solid fa-bars"></i>
                 </button>
 
+
                 <div class="topbar-left">
+
                     <p>Welcome to Shristi Administration</p>
+
                 </div>
 
+
                 <div class="topbar-right">
-                    <span class="admin-label">Administrator</span>
+
+                    <span class="admin-label">
+                        Administrator
+                    </span>
 
                     <div class="admin-avatar">
                         {{ request.user.email|first|upper }}
                     </div>
+
                 </div>
 
             </header>
 
+
+            <!-- Page Content -->
             <main class="main-content">
 
                 {% block content %}
@@ -159,36 +245,46 @@
     </div>
 
 
-    <!-- Global Toast Notifications -->
+    <!-- ================= GLOBAL TOAST NOTIFICATIONS ================= -->
+
     {% if messages %}
 
-        <div class="notification-container"
-             id="notificationContainer"
-             aria-live="polite"
-             aria-atomic="false">
+        <div
+            class="notification-container"
+            id="notificationContainer"
+            aria-live="polite"
+            aria-atomic="false"
+        >
 
             {% for message in messages %}
 
-                <div class="notification notification-{{ message.tags }}"
-                     role="alert">
+                <div
+                    class="notification notification-{{ message.tags }}"
+                    role="alert"
+                >
 
                     <span class="notification-icon">
 
                         {% if 'success' in message.tags %}
-                            ✓
+                            <i class="fa-solid fa-circle-check"></i>
+
                         {% elif 'error' in message.tags %}
-                            !
+                            <i class="fa-solid fa-circle-exclamation"></i>
+
                         {% elif 'warning' in message.tags %}
-                            ⚠
+                            <i class="fa-solid fa-triangle-exclamation"></i>
+
                         {% else %}
-                            i
+                            <i class="fa-solid fa-circle-info"></i>
                         {% endif %}
 
                     </span>
 
+
                     <span class="notification-text">
                         {{ message }}
                     </span>
+
 
                     <button
                         type="button"
@@ -206,6 +302,8 @@
 
     {% endif %}
 
+
+    <!-- ================= JAVASCRIPT ================= -->
 
     <!-- Cropper.js Local JavaScript -->
     <script src="{% static 'admin/js/cropper/cropper.min.js' %}"></script>

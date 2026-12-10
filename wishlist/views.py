@@ -22,6 +22,18 @@ def is_ajax_request(request):
     )
 
 
+def wishlist_json_response(request, product, message, action):
+    """Return a consistent AJAX response for wishlist actions."""
+
+    return JsonResponse({
+        "success": True,
+        "message": message,
+        "product_id": product.id,
+        "action": action,
+        "wishlist_count": len(get_wishlist(request)),
+    })
+
+
 @login_required
 def wishlist_detail(request):
     """Display the logged-in customer's wishlist."""
@@ -51,17 +63,17 @@ def add_wishlist(request, product_id):
 
     add_to_wishlist(request, product)
 
-    if is_ajax_request(request):
-        return JsonResponse({
-            "success": True,
-            "message": "Product added to your wishlist.",
-            "product_id": product.id,
-        })
+    message = "Product added to your wishlist."
 
-    messages.success(
-        request,
-        "Product added to your wishlist."
-    )
+    if is_ajax_request(request):
+        return wishlist_json_response(
+            request,
+            product,
+            message,
+            "added"
+        )
+
+    messages.success(request, message)
 
     return redirect(
         request.META.get(
@@ -83,17 +95,17 @@ def remove_wishlist(request, product_id):
 
     remove_from_wishlist(request, product)
 
-    if is_ajax_request(request):
-        return JsonResponse({
-            "success": True,
-            "message": "Product removed from your wishlist.",
-            "product_id": product.id,
-        })
+    message = "Product removed from your wishlist."
 
-    messages.success(
-        request,
-        "Product removed from your wishlist."
-    )
+    if is_ajax_request(request):
+        return wishlist_json_response(
+            request,
+            product,
+            message,
+            "removed"
+        )
+
+    messages.success(request, message)
 
     return redirect(
         request.META.get(

@@ -66,7 +66,7 @@
             Shristi
         </a>
 
-        <a href="{% url 'storefront:home' %}" class="back-home">
+        <a href="{% url 'storefront:shop' %}" class="back-home">
             <i class="fa-solid fa-arrow-left"></i>
             Continue Shopping
         </a>
@@ -207,6 +207,27 @@
                         <div class="dashboard-card-content">
                             <h3>Personal Information</h3>
                             <p>View and update your profile details.</p>
+                        </div>
+
+                        <span class="dashboard-card-arrow">
+                            <i class="fa-solid fa-arrow-right"></i>
+                        </span>
+
+                    </a>
+
+
+                    <!-- REFER & EARN -->
+
+                    <a href="{% url 'offers:referral_center' %}"
+                       class="dashboard-card">
+
+                        <div class="dashboard-card-icon">
+                            <i class="fa-solid fa-gift"></i>
+                        </div>
+
+                        <div class="dashboard-card-content">
+                            <h3>Refer & Earn</h3>
+                            <p>Invite friends and earn Shristi Wallet rewards.</p>
                         </div>
 
                         <span class="dashboard-card-arrow">

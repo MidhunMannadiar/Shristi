@@ -1,0 +1,119 @@
+
+/* ================= WISHLIST AJAX NOTIFICATIONS ================= */
+
+.wishlist-toast-container {
+    position: fixed;
+    top: 25px;
+    right: 25px;
+    z-index: 99999;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    pointer-events: none;
+}
+
+.wishlist-toast {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 280px;
+    max-width: 380px;
+    padding: 15px 20px;
+    box-shadow: 0 8px 25px rgba(41, 35, 31, 0.12);
+    font-family: "Jost", sans-serif;
+    font-size: 14px;
+    opacity: 0;
+    transform: translateX(30px);
+    transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.wishlist-toast.show {
+    opacity: 1;
+    transform: translateX(0);
+}
+
+.wishlist-toast i {
+    font-size: 18px;
+}
+
+/* Product Added - Green Theme */
+.wishlist-toast-success {
+    background: #EAF5EC;
+    color: #245C32;
+    border: 1px solid #A8D5B0;
+}
+
+.wishlist-toast-success i {
+    color: #268342;
+}
+
+/* Product Removed - Red Theme */
+.wishlist-toast-remove {
+    background: #FCECEC;
+    color: #8F2929;
+    border: 1px solid #E8B0B0;
+}
+
+.wishlist-toast-remove i {
+    color: #C03939;
+}
+
+/* Actual Errors */
+.wishlist-toast-error {
+    background: #FFF0F0;
+    color: #9B2525;
+    border: 1px solid #E5AAAA;
+}
+
+.wishlist-toast-error i {
+    color: #C03939;
+}
+
+
+/* ================= BUTTON LOADING ================= */
+
+.wishlist-loading {
+    opacity: 0.65;
+    cursor: wait !important;
+}
+
+
+/* ================= WISHLIST CARD REMOVAL ================= */
+
+.wishlist-card {
+    transition:
+        opacity 0.25s ease,
+        transform 0.25s ease;
+}
+
+.wishlist-card-removing {
+    opacity: 0;
+    transform: scale(0.94);
+    pointer-events: none;
+}
+
+
+/* ================= HIDDEN ELEMENTS ================= */
+
+[hidden] {
+    display: none !important;
+}
+
+
+/* ================= RESPONSIVE ================= */
+
+@media (max-width: 600px) {
+
+    .wishlist-toast-container {
+        top: 15px;
+        right: 12px;
+        left: 12px;
+    }
+
+    .wishlist-toast {
+        min-width: 0;
+        max-width: none;
+        width: 100%;
+    }
+
+}

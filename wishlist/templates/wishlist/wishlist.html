@@ -6,6 +6,10 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'wishlist/css/wishlist.css' %}">
+<link
+    rel="stylesheet"
+    href="{% static 'wishlist/css/wishlist_ajax.css' %}"
+>
 {% endblock %}
 
 {% block content %}
@@ -20,132 +24,180 @@
             <p>Your favourite handmade pieces, saved in one place.</p>
         </div>
 
-        {% if wishlist_products %}
+        <!-- WISHLIST PRODUCTS -->
 
-            <div class="wishlist-grid">
+        <div
+            class="wishlist-grid"
+            data-wishlist-grid
+            {% if not wishlist_products %}hidden{% endif %}
+        >
 
-                {% for product in wishlist_products %}
+            {% for product in wishlist_products %}
 
-                    <article class="wishlist-card">
+                <article
+                    class="wishlist-card"
+                    data-wishlist-card
+                    data-product-id="{{ product.id }}"
+                >
 
-                        <div class="wishlist-image">
+                    <div class="wishlist-image">
 
+                        <a href="{% url 'storefront:product_detail' product.slug %}">
+
+                            {% if product.main_image %}
+                                <img
+                                    src="{{ product.main_image.url }}"
+                                    alt="{{ product.name }}"
+                                >
+                            {% else %}
+                                <div class="wishlist-no-image">
+                                    No image available
+                                </div>
+                            {% endif %}
+
+                        </a>
+
+                        <!-- AJAX REMOVE BUTTON -->
+
+                        <form
+                            method="POST"
+                            action="{% url 'wishlist:remove_wishlist' product.id %}"
+                            class="wishlist-remove-form"
+                            data-wishlist-form
+                            data-remove-only
+                        >
+
+                            {% csrf_token %}
+
+                            <button
+                                type="submit"
+                                class="wishlist-remove-button"
+                                aria-label="Remove {{ product.name }} from wishlist"
+                                title="Remove from wishlist"
+                            >
+                                <i class="fa-solid fa-heart"></i>
+                            </button>
+
+                        </form>
+
+                    </div>
+
+
+                    <!-- PRODUCT DETAILS -->
+
+                    <div class="wishlist-product-info">
+
+                        <h3>
                             <a href="{% url 'storefront:product_detail' product.slug %}">
-                                {% if product.main_image %}
-                                    <img src="{{ product.main_image.url }}"
-                                         alt="{{ product.name }}">
-                                {% else %}
-                                    <div class="wishlist-no-image">
-                                        No image available
-                                    </div>
-                                {% endif %}
+                                {{ product.name }}
                             </a>
+                        </h3>
 
-                            <form method="POST"
-                                  action="{% url 'wishlist:remove_wishlist' product.id %}"
-                                  class="wishlist-remove-form">
+
+                        <div class="wishlist-price">
+
+                            <span>₹{{ product.selling_price }}</span>
+
+                            {% if product.original_price > product.selling_price %}
+                                <del>₹{{ product.original_price }}</del>
+                            {% endif %}
+
+                        </div>
+
+
+                        {% if product.stock > 0 %}
+
+                            <span class="wishlist-stock available">
+                                In Stock
+                            </span>
+
+                        {% else %}
+
+                            <span class="wishlist-stock unavailable">
+                                Out of Stock
+                            </span>
+
+                        {% endif %}
+
+
+                        <!-- ADD TO CART -->
+
+                        {% if product.stock > 0 %}
+
+                            <form
+                                method="POST"
+                                action="{% url 'cart:add_to_cart' product.id %}"
+                                class="wishlist-add-cart-form"
+                            >
 
                                 {% csrf_token %}
 
-                                <button type="submit"
-                                        class="wishlist-remove-button"
-                                        aria-label="Remove {{ product.name }} from wishlist">
-                                    <i class="fa-solid fa-heart"></i>
+                                <input
+                                    type="hidden"
+                                    name="quantity"
+                                    value="1"
+                                >
+
+                                <button
+                                    type="submit"
+                                    class="wishlist-view-button"
+                                >
+                                    <i class="fa-solid fa-bag-shopping"></i>
+                                    Add to Cart
                                 </button>
 
                             </form>
 
-                        </div>
+                        {% else %}
 
-                        <div class="wishlist-product-info">
+                            <button
+                                type="button"
+                                class="wishlist-view-button wishlist-out-of-stock-button"
+                                disabled
+                            >
+                                <i class="fa-solid fa-ban"></i>
+                                Out of Stock
+                            </button>
 
-                            <h3>
-                                <a href="{% url 'storefront:product_detail' product.slug %}">
-                                    {{ product.name }}
-                                </a>
-                            </h3>
+                        {% endif %}
 
-                            <div class="wishlist-price">
-                                <span>₹{{ product.selling_price }}</span>
+                    </div>
 
-                                {% if product.original_price > product.selling_price %}
-                                    <del>₹{{ product.original_price }}</del>
-                                {% endif %}
-                            </div>
+                </article>
 
-                            {% if product.stock > 0 %}
-                                <span class="wishlist-stock available">
-                                    In Stock
-                                </span>
-                            {% else %}
-                                <span class="wishlist-stock unavailable">
-                                    Out of Stock
-                                </span>
-                            {% endif %}
+            {% endfor %}
+
+        </div>
 
 
-                            {% if product.stock > 0 %}
+        <!-- EMPTY WISHLIST -->
 
-                                <form method="POST"
-                                      action="{% url 'cart:add_to_cart' product.id %}"
-                                      class="wishlist-add-cart-form">
+        <div
+            class="wishlist-empty"
+            data-wishlist-empty
+            {% if wishlist_products %}hidden{% endif %}
+        >
 
-                                    {% csrf_token %}
+            <i class="fa-regular fa-heart"></i>
 
-                                    <input type="hidden"
-                                           name="quantity"
-                                           value="1">
+            <h2>Your wishlist is empty</h2>
 
-                                    <button type="submit"
-                                            class="wishlist-view-button">
-                                        <i class="fa-solid fa-bag-shopping"></i>
-                                        Add to Cart
-                                    </button>
+            <p>
+                You haven't saved any handmade treasures yet.
+                Explore our collection and find something special.
+            </p>
 
-                                </form>
+            <a href="{% url 'storefront:shop' %}">
+                Explore Collection
+            </a>
 
-                            {% else %}
-
-                                <button type="button"
-                                        class="wishlist-view-button wishlist-out-of-stock-button"
-                                        disabled>
-                                    <i class="fa-solid fa-ban"></i>
-                                    Out of Stock
-                                </button>
-
-                            {% endif %}
-
-                        </div>
-
-                    </article>
-
-                {% endfor %}
-
-            </div>
-
-        {% else %}
-
-            <div class="wishlist-empty">
-
-                <i class="fa-regular fa-heart"></i>
-
-                <h2>Your wishlist is empty</h2>
-
-                <p>
-                    You haven't saved any handmade treasures yet.
-                    Explore our collection and find something special.
-                </p>
-
-                <a href="{% url 'storefront:shop' %}">
-                    Explore Collection
-                </a>
-
-            </div>
-
-        {% endif %}
+        </div>
 
     </div>
 
 </section>
 
+<!-- Shared Wishlist AJAX -->
+
+{% block extra_js %}{% endblock %}
 {% endblock %}

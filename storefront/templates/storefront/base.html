@@ -162,16 +162,6 @@
 
                 </a>
 
-
-                <!-- Refer a Friend -->
-                <a
-                    href="{% url 'offers:referral_center' %}"
-                    class="header-icon"
-                    aria-label="Refer a friend"
-                >
-                    Refer
-                </a>
-
             </div>
 
         </div>
@@ -417,6 +407,7 @@
 
 
     {% block extra_js %}{% endblock %}
+    <script src="{% static 'wishlist/js/wishlist_ajax.js' %}" defer></script>
 
 </body>
 </html>
