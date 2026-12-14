@@ -6,10 +6,7 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'storefront/css/product_detail.css' %}">
-<link
-    rel="stylesheet"
-    href="{% static 'wishlist/css/wishlist_ajax.css' %}"
->
+<link rel="stylesheet" href="{% static 'wishlist/css/wishlist_ajax.css' %}">
 {% endblock %}
 
 {% block content %}
@@ -26,23 +23,18 @@
                 <div class="product-main-image">
 
                     {% if product.main_image %}
-
                         <img
                             src="{{ product.main_image.url }}"
                             alt="{{ product.name }}"
                             id="mainProductImage"
                         >
-
                     {% else %}
-
                         <div class="no-product-image">
                             No Image Available
                         </div>
-
                     {% endif %}
 
                 </div>
-
 
                 <!-- Zoom Preview Panel -->
                 <div
@@ -52,49 +44,38 @@
 
             </div>
 
-
             <!-- HORIZONTAL THUMBNAILS -->
             <div class="product-thumbnail-list">
 
                 {% if product.main_image %}
-
                     <button
                         type="button"
                         class="product-thumbnail active"
                         data-image="{{ product.main_image.url }}"
                     >
-
                         <img
                             src="{{ product.main_image.url }}"
                             alt="{{ product.name }}"
                         >
-
                     </button>
-
                 {% endif %}
 
-
                 {% for gallery in gallery_images %}
-
                     <button
                         type="button"
                         class="product-thumbnail"
                         data-image="{{ gallery.image.url }}"
                     >
-
                         <img
                             src="{{ gallery.image.url }}"
                             alt="{{ gallery.alt_text|default:product.name }}"
                         >
-
                     </button>
-
                 {% endfor %}
 
             </div>
 
         </div>
-
 
         <!-- RIGHT: PRODUCT INFORMATION -->
         <div class="product-information">
@@ -103,11 +84,44 @@
                 {{ product.category.name }}
             </p>
 
-
             <h1 class="product-name">
                 {{ product.name }}
             </h1>
 
+            <!-- PRODUCT RATING SUMMARY -->
+            <div class="detail-product-rating">
+
+                {% if total_reviews %}
+
+                    <div class="detail-rating-stars">
+
+                        {% for star in "12345" %}
+                            {% if forloop.counter <= average_rating %}
+                                <span class="filled-star">★</span>
+                            {% else %}
+                                <span class="empty-star">☆</span>
+                            {% endif %}
+                        {% endfor %}
+
+                    </div>
+
+                    <span class="detail-rating-average">
+                        {{ average_rating|floatformat:1 }}/5
+                    </span>
+
+                    <a href="#customer-reviews" class="detail-rating-count">
+                        ({{ total_reviews }} reviews)
+                    </a>
+
+                {% else %}
+
+                    <span class="detail-no-rating">
+                        No reviews yet
+                    </span>
+
+                {% endif %}
+
+            </div>
 
             <!-- PRODUCT PRICE -->
             <div class="product-price">
@@ -127,17 +141,14 @@
                     </span>
 
                     {% if pricing.offer %}
-
                         <p class="offer-label">
                             {{ pricing.offer.name }}
                         </p>
-
                     {% endif %}
 
                 {% endif %}
 
             </div>
-
 
             <!-- STOCK STATUS -->
             <div class="product-stock-status">
@@ -164,10 +175,8 @@
 
             </div>
 
-
             <!-- PURCHASE ACTIONS -->
             <div class="product-purchase-actions">
-
 
                 <!-- QUANTITY SELECTOR -->
                 <div class="product-quantity">
@@ -186,7 +195,6 @@
                             −
                         </button>
 
-
                         <input
                             type="number"
                             id="productQuantity"
@@ -196,7 +204,6 @@
                             data-stock="{{ product.stock }}"
                             {% if product.stock == 0 %}disabled{% endif %}
                         >
-
 
                         <button
                             type="button"
@@ -209,7 +216,6 @@
                     </div>
 
                 </div>
-
 
                 <!-- ADD TO CART FORM -->
                 <form
@@ -243,7 +249,6 @@
                     </button>
 
                 </form>
-
 
                 <!-- BUY NOW FORM -->
                 <form
@@ -279,7 +284,6 @@
 
                 </form>
 
-
                 <!-- AJAX WISHLIST TOGGLE -->
                 <form
                     method="POST"
@@ -313,13 +317,11 @@
 
                 </form>
 
-
             </div>
 
         </div>
 
     </div>
-
 
     <!-- PRODUCT DESCRIPTION SECTION -->
     <section class="product-description-section">
@@ -333,7 +335,6 @@
             <h2>About This Piece</h2>
 
         </div>
-
 
         <div class="product-description-content">
 
@@ -350,20 +351,16 @@
                 class="description-toggle"
                 id="descriptionToggle"
             >
-
                 Read More
-
                 <i class="fa-solid fa-chevron-down"></i>
-
             </button>
 
         </div>
 
     </section>
 
-
     <!-- CUSTOMER REVIEWS SECTION -->
-    <section class="product-reviews-section">
+    <section class="product-reviews-section" id="customer-reviews">
 
         <div class="section-heading">
 
@@ -375,7 +372,6 @@
 
         </div>
 
-
         <!-- REVIEW SUMMARY -->
         <div class="review-summary">
 
@@ -383,38 +379,187 @@
 
                 <h3>Customer Reviews</h3>
 
-                <div class="review-stars">
+                {% if total_reviews %}
 
-                    <i class="fa-regular fa-star"></i>
-                    <i class="fa-regular fa-star"></i>
-                    <i class="fa-regular fa-star"></i>
-                    <i class="fa-regular fa-star"></i>
-                    <i class="fa-regular fa-star"></i>
+                    <div class="review-stars">
 
-                </div>
+                        {% for star in "12345" %}
+                            {% if forloop.counter <= average_rating %}
+                                <span class="filled-star">★</span>
+                            {% else %}
+                                <span class="empty-star">☆</span>
+                            {% endif %}
+                        {% endfor %}
 
-                <p>Customer ratings will appear here</p>
+                    </div>
+
+                    <h2>{{ average_rating|floatformat:1 }} out of 5</h2>
+
+                    <p>
+                        Based on {{ total_reviews }}
+                        customer review{{ total_reviews|pluralize }}
+                    </p>
+
+                {% else %}
+
+                    <div class="review-stars">
+                        <span class="empty-star">☆☆☆☆☆</span>
+                    </div>
+
+                    <p>No customer ratings yet.</p>
+
+                {% endif %}
 
             </div>
 
         </div>
-
 
         <!-- CUSTOMER REVIEW LIST -->
         <div class="customer-review-list">
 
-            <div class="no-reviews-message">
+            {% for review in reviews %}
 
-                <i class="fa-regular fa-comment-dots"></i>
+                <article class="customer-review-card">
 
-                <p>
-                    No reviews yet. Be the first to share your experience!
-                </p>
+                    <div class="customer-review-header">
 
-            </div>
+                        <div class="customer-reviewer-info">
+
+                            <h4>
+                                {{ review.customer.full_name|default:"Customer" }}
+                            </h4>
+
+                            <span class="review-date">
+                                {{ review.created_at|date:"d M Y" }}
+                            </span>
+
+                        </div>
+
+                        <div class="customer-review-rating">
+
+                            {% for star in "12345" %}
+                                {% if forloop.counter <= review.rating %}
+                                    <span class="filled-star">★</span>
+                                {% else %}
+                                    <span class="empty-star">☆</span>
+                                {% endif %}
+                            {% endfor %}
+
+                        </div>
+
+                    </div>
+
+                    <h4 class="customer-review-title">
+                        {{ review.title }}
+                    </h4>
+
+                    <p class="customer-review-description">
+                        {{ review.description|linebreaksbr }}
+                    </p>
+
+
+{% if review.admin_reply %}
+
+    <div class="customer-admin-reply">
+
+        <strong>
+            <i class="fa-solid fa-reply"></i>
+            Reply from Shristi
+        </strong>
+
+        <p>{{ review.admin_reply|linebreaksbr }}</p>
+
+    </div>
+
+{% endif %}
+
+
+                    {% if review.image %}
+
+                        <div class="customer-review-image">
+
+                            <a
+                                href="{{ review.image.url }}"
+                                target="_blank"
+                                rel="noopener"
+                            >
+                                <img
+                                    src="{{ review.image.url }}"
+                                    alt="Customer review photo"
+                                    loading="lazy"
+                                >
+                            </a>
+
+                        </div>
+
+                    {% endif %}
+
+                </article>
+
+            {% empty %}
+
+                <div class="no-reviews-message">
+
+                    <i class="fa-regular fa-comment-dots"></i>
+
+                    <p>
+                        No reviews yet. Be the first to share your experience!
+                    </p>
+
+                </div>
+
+            {% endfor %}
 
         </div>
 
+        <!-- REVIEW PAGINATION -->
+        {% if reviews_page_obj.has_other_pages %}
+
+            <div class="review-pagination">
+
+                {% if reviews_page_obj.has_previous %}
+
+                    <a
+                        href="?reviews_page={{ reviews_page_obj.previous_page_number }}#customer-reviews"
+                        aria-label="Previous reviews"
+                    >
+                        <i class="fa-solid fa-chevron-left"></i>
+                    </a>
+
+                {% endif %}
+
+                {% for page_number in reviews_page_obj.paginator.page_range %}
+
+                    {% if reviews_page_obj.number == page_number %}
+
+                        <span class="current-page">
+                            {{ page_number }}
+                        </span>
+
+                    {% else %}
+
+                        <a href="?reviews_page={{ page_number }}#customer-reviews">
+                            {{ page_number }}
+                        </a>
+
+                    {% endif %}
+
+                {% endfor %}
+
+                {% if reviews_page_obj.has_next %}
+
+                    <a
+                        href="?reviews_page={{ reviews_page_obj.next_page_number }}#customer-reviews"
+                        aria-label="Next reviews"
+                    >
+                        <i class="fa-solid fa-chevron-right"></i>
+                    </a>
+
+                {% endif %}
+
+            </div>
+
+        {% endif %}
 
         <!-- WRITE A REVIEW -->
         <div class="write-review-section">
@@ -425,57 +570,138 @@
                 We'd love to hear what you think about this piece.
             </p>
 
+            {% if not request.user.is_authenticated %}
 
-            <div class="review-form">
+                <div class="review-access-message">
 
-                <label>Your Rating</label>
+                    <p>
+                        Please log in to submit a product review.
+                    </p>
 
-                <div class="review-star-selector">
-
-                    <i class="fa-regular fa-star"></i>
-                    <i class="fa-regular fa-star"></i>
-                    <i class="fa-regular fa-star"></i>
-                    <i class="fa-regular fa-star"></i>
-                    <i class="fa-regular fa-star"></i>
+                    <a href="/accounts/login/?next={{ request.path|urlencode }}">
+                        Log In
+                    </a>
 
                 </div>
 
+            {% elif has_reviewed %}
 
-                <label for="reviewTitle">
-                    Review Title
-                </label>
+                <div class="review-access-message">
 
-                <input
-                    type="text"
-                    id="reviewTitle"
-                    placeholder="Give your review a title"
+                    <p>
+                        You have already submitted a review for this product.
+                    </p>
+
+                    <p>
+                        Your review is visible to other customers.
+                    </p>
+
+                </div>
+
+            {% elif can_review %}
+
+                <form
+                    method="POST"
+                    action="{% url 'reviews:submit_review' product.id %}"
+                    enctype="multipart/form-data"
+                    class="review-form"
                 >
 
+                    {% csrf_token %}
 
-                <label for="reviewDescription">
-                    Your Review
-                </label>
+                    <div class="review-form-group">
 
-                <textarea
-                    id="reviewDescription"
-                    rows="5"
-                    placeholder="Tell us about your experience..."
-                ></textarea>
+                        <label for="{{ review_form.rating.id_for_label }}">
+                            Your Rating
+                        </label>
 
+                        {{ review_form.rating }}
 
-                <button
-                    type="button"
-                    class="submit-review-button"
-                >
-                    Submit Review
-                </button>
+                        {% if review_form.rating.errors %}
+                            <div class="review-field-error">
+                                {{ review_form.rating.errors }}
+                            </div>
+                        {% endif %}
 
-            </div>
+                    </div>
+
+                    <div class="review-form-group">
+
+                        <label for="{{ review_form.title.id_for_label }}">
+                            Review Title
+                        </label>
+
+                        {{ review_form.title }}
+
+                        {% if review_form.title.errors %}
+                            <div class="review-field-error">
+                                {{ review_form.title.errors }}
+                            </div>
+                        {% endif %}
+
+                    </div>
+
+                    <div class="review-form-group">
+
+                        <label for="{{ review_form.description.id_for_label }}">
+                            Your Review
+                        </label>
+
+                        {{ review_form.description }}
+
+                        {% if review_form.description.errors %}
+                            <div class="review-field-error">
+                                {{ review_form.description.errors }}
+                            </div>
+                        {% endif %}
+
+                    </div>
+
+                    <div class="review-form-group">
+
+                        <label for="{{ review_form.image.id_for_label }}">
+                            Upload a Photo (Optional)
+                        </label>
+
+                        {{ review_form.image }}
+
+                        {% if review_form.image.errors %}
+                            <div class="review-field-error">
+                                {{ review_form.image.errors }}
+                            </div>
+                        {% endif %}
+
+                    </div>
+
+                    <button
+                        type="submit"
+                        class="submit-review-button"
+                    >
+                        Submit Review
+                    </button>
+
+                    <p class="review-approval-note">
+                        Your review will be published immediately after submission.
+                    </p>
+
+                </form>
+
+            {% else %}
+
+                <div class="review-access-message">
+
+                    <p>
+                        You can submit a review after purchasing this product
+                        and receiving your order with successful payment.
+                    </p>
+
+                </div>
+
+            {% endif %}
 
         </div>
 
     </section>
-
 
     <!-- SIMILAR PRODUCTS SECTION -->
     <section class="similar-products-section">
@@ -493,7 +719,6 @@
             </p>
 
         </div>
-
 
         <div class="similar-products-grid">
 
@@ -523,26 +748,44 @@
 
                     </a>
 
-
                     <div class="shop-product-info">
 
                         <h3>
-
-                            <a
-                                href="{% url 'storefront:product_detail' similar.slug %}"
-                            >
+                            <a href="{% url 'storefront:product_detail' similar.slug %}">
                                 {{ similar.name }}
                             </a>
-
                         </h3>
 
+                        <!-- SIMILAR PRODUCT RATING -->
+                        <div class="shop-product-rating">
+
+                            {% if similar.total_reviews %}
+
+                                <span class="rating-value">
+                                    {{ similar.average_rating|floatformat:1 }}
+                                </span>
+
+                                <span class="rating-star">★</span>
+
+                                <span class="rating-count">
+                                    ({{ similar.total_reviews }} reviews)
+                                </span>
+
+                            {% else %}
+
+                                <span class="no-rating">
+                                    No reviews yet
+                                </span>
+
+                            {% endif %}
+
+                        </div>
 
                         <div class="shop-product-price">
 
                             <span class="selling-price">
                                 ₹{{ similar.selling_price }}
                             </span>
-
 
                             {% if similar.discount_percentage > 0 %}
 
@@ -557,7 +800,6 @@
                             {% endif %}
 
                         </div>
-
 
                         <a
                             href="{% url 'storefront:product_detail' similar.slug %}"
@@ -594,17 +836,13 @@
 document.addEventListener("DOMContentLoaded", function () {
 
     const quantityInput = document.getElementById("productQuantity");
-
     const cartQuantity = document.getElementById("cartQuantity");
-
     const buyNowQuantity = document.getElementById("buyNowQuantity");
-
     const buyNowForm = document.getElementById("buyNowForm");
 
-
     /*
-     * Copy the selected quantity into the hidden
-     * Add to Cart and Buy Now form fields.
+     * Synchronize the selected quantity with
+     * Add to Cart and Buy Now forms.
      */
 
     function syncQuantity() {
@@ -625,19 +863,15 @@ document.addEventListener("DOMContentLoaded", function () {
 
     }
 
-
     if (quantityInput) {
 
         quantityInput.addEventListener("input", syncQuantity);
-
         quantityInput.addEventListener("change", syncQuantity);
 
     }
 
-
     /*
-     * Make sure Buy Now submits the currently
-     * selected quantity.
+     * Validate Buy Now quantity.
      */
 
     if (buyNowForm) {
@@ -645,9 +879,7 @@ document.addEventListener("DOMContentLoaded", function () {
         buyNowForm.addEventListener("submit", function (event) {
 
             const quantity = parseInt(quantityInput.value, 10);
-
             const stock = parseInt(quantityInput.dataset.stock, 10);
-
 
             if (
                 isNaN(quantity) ||
@@ -663,13 +895,11 @@ document.addEventListener("DOMContentLoaded", function () {
 
             }
 
-
             buyNowQuantity.value = quantity;
 
         });
 
     }
-
 
     syncQuantity();
 

@@ -1906,7 +1906,7 @@ def place_wallet_order(
                     "Product stock changed during checkout. "
                     "Please try again."
                 )
-
+    
     except Exception:
 
         logger.exception(

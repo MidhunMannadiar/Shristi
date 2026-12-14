@@ -4,10 +4,7 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'storefront/css/shop.css' %}">
-<link
-    rel="stylesheet"
-    href="{% static 'wishlist/css/wishlist_ajax.css' %}"
->
+<link rel="stylesheet" href="{% static 'wishlist/css/wishlist_ajax.css' %}">
 {% endblock %}
 
 {% block content %}
@@ -23,7 +20,6 @@
     </div>
 </section>
 
-
 <!-- Shop Section -->
 <section class="shop-section">
 
@@ -33,11 +29,9 @@
         <aside class="shop-sidebar" id="shopSidebar">
 
             <div class="filter-heading">
-
                 <h3>Filters</h3>
 
                 <div class="filter-heading-actions">
-
                     <a href="{% url 'storefront:shop' %}{% if search_query %}?q={{ search_query|urlencode }}{% endif %}"
                        class="reset-filters">
                         Reset All
@@ -49,19 +43,14 @@
                             aria-label="Close filters">
                         <i class="fa-solid fa-xmark"></i>
                     </button>
-
                 </div>
-
             </div>
-
 
             <!-- Sorting -->
             <div class="filter-group">
-
                 <h3>Sort By</h3>
 
                 <form method="GET" id="sortForm">
-
                     <input type="hidden" name="q" value="{{ search_query }}">
                     <input type="hidden" name="min_price" value="{{ min_price }}">
                     <input type="hidden" name="max_price" value="{{ max_price }}">
@@ -76,50 +65,38 @@
                             id="sortProducts"
                             onchange="this.form.submit()">
 
-                        <option value="newest"
-                            {% if sort_by == "newest" %}selected{% endif %}>
+                        <option value="newest" {% if sort_by == "newest" %}selected{% endif %}>
                             Newest First
                         </option>
 
-                        <option value="oldest"
-                            {% if sort_by == "oldest" %}selected{% endif %}>
+                        <option value="oldest" {% if sort_by == "oldest" %}selected{% endif %}>
                             Oldest First
                         </option>
 
-                        <option value="price_low"
-                            {% if sort_by == "price_low" %}selected{% endif %}>
+                        <option value="price_low" {% if sort_by == "price_low" %}selected{% endif %}>
                             Price: Low to High
                         </option>
 
-                        <option value="price_high"
-                            {% if sort_by == "price_high" %}selected{% endif %}>
+                        <option value="price_high" {% if sort_by == "price_high" %}selected{% endif %}>
                             Price: High to Low
                         </option>
 
-                        <option value="name_az"
-                            {% if sort_by == "name_az" %}selected{% endif %}>
+                        <option value="name_az" {% if sort_by == "name_az" %}selected{% endif %}>
                             Name: A to Z
                         </option>
 
-                        <option value="name_za"
-                            {% if sort_by == "name_za" %}selected{% endif %}>
+                        <option value="name_za" {% if sort_by == "name_za" %}selected{% endif %}>
                             Name: Z to A
                         </option>
-
                     </select>
-
                 </form>
-
             </div>
-
 
             <!-- Categories -->
             <div class="filter-group">
-
                 <h3>Categories</h3>
 
                 <form method="GET" id="categoryFilterForm">
-
                     <input type="hidden" name="q" value="{{ search_query }}">
                     <input type="hidden" name="sort" value="{{ sort_by }}">
                     <input type="hidden" name="per_page" value="{{ per_page }}">
@@ -128,9 +105,7 @@
                     <input type="hidden" name="availability" value="{{ availability }}">
 
                     {% for category in categories %}
-
                         <label>
-
                             <input
                                 type="checkbox"
                                 name="category"
@@ -138,29 +113,19 @@
                                 {% if category.id|stringformat:"s" in selected_categories %}checked{% endif %}
                                 onchange="this.form.submit()"
                             >
-
                             {{ category.name }}
-
                         </label>
-
                     {% empty %}
-
                         <p>No categories available.</p>
-
                     {% endfor %}
-
                 </form>
-
             </div>
-
 
             <!-- Price Range -->
             <div class="filter-group">
-
                 <h3>Price Range</h3>
 
                 <form method="GET" id="priceFilterForm">
-
                     <input type="hidden" name="q" value="{{ search_query }}">
                     <input type="hidden" name="sort" value="{{ sort_by }}">
                     <input type="hidden" name="per_page" value="{{ per_page }}">
@@ -191,19 +156,14 @@
                     <button type="submit" class="price-filter-button">
                         Apply Price
                     </button>
-
                 </form>
-
             </div>
-
 
             <!-- Availability -->
             <div class="filter-group">
-
                 <h3>Availability</h3>
 
                 <form method="GET" id="availabilityFilterForm">
-
                     <input type="hidden" name="q" value="{{ search_query }}">
                     <input type="hidden" name="sort" value="{{ sort_by }}">
                     <input type="hidden" name="per_page" value="{{ per_page }}">
@@ -215,7 +175,6 @@
                     {% endfor %}
 
                     <label>
-
                         <input
                             type="radio"
                             name="availability"
@@ -223,13 +182,10 @@
                             {% if availability == "in_stock" %}checked{% endif %}
                             onchange="this.form.submit()"
                         >
-
                         In Stock
-
                     </label>
 
                     <label>
-
                         <input
                             type="radio"
                             name="availability"
@@ -237,13 +193,10 @@
                             {% if availability == "out_of_stock" %}checked{% endif %}
                             onchange="this.form.submit()"
                         >
-
                         Out of Stock
-
                     </label>
 
                     <label>
-
                         <input
                             type="radio"
                             name="availability"
@@ -251,23 +204,17 @@
                             {% if not availability %}checked{% endif %}
                             onchange="this.form.submit()"
                         >
-
                         All Products
-
                     </label>
-
                 </form>
-
             </div>
 
         </aside>
-
 
         <!-- Mobile Filter Drawer Overlay -->
         <div class="filter-drawer-overlay"
              id="filterDrawerOverlay">
         </div>
-
 
         <!-- Product Listing -->
         <div class="shop-products-area">
@@ -275,31 +222,23 @@
             <div class="shop-products-header">
 
                 {% if search_query %}
-
                     <h2>Search Results for "{{ search_query }}"</h2>
-
                 {% else %}
-
                     <h2>Our Products</h2>
-
                 {% endif %}
-
 
                 <div class="shop-controls">
 
                     <button type="button"
                             class="mobile-filter-button"
                             id="mobileFilterToggle">
-
                         <i class="fa-solid fa-sliders"></i>
                         Filter & Sort
-
                     </button>
 
                     <label for="productsPerPage">Show:</label>
 
                     <form method="GET" id="perPageForm">
-
                         <input type="hidden" name="q" value="{{ search_query }}">
                         <input type="hidden" name="sort" value="{{ sort_by }}">
                         <input type="hidden" name="min_price" value="{{ min_price }}">
@@ -315,22 +254,17 @@
                                 onchange="this.form.submit()">
 
                             {% for option in per_page_options %}
-
                                 <option value="{{ option }}"
                                     {% if per_page == option %}selected{% endif %}>
                                     {{ option }} products
                                 </option>
-
                             {% endfor %}
 
                         </select>
-
                     </form>
 
                 </div>
-
             </div>
-
 
             <!-- Product Grid -->
             <div class="shop-product-grid">
@@ -342,34 +276,23 @@
                         <div class="shop-product-image">
 
                             {% if product.main_image %}
-
                                 <a href="{% url 'storefront:product_detail' product.slug %}">
-
                                     <img src="{{ product.main_image.url }}"
                                          alt="{{ product.name }}">
-
                                 </a>
-
                             {% else %}
-
                                 <div class="product-image-placeholder">
                                     No Image Available
                                 </div>
-
                             {% endif %}
 
-
                             {% if product.discount_percentage > 0 %}
-
                                 <span class="product-discount">
                                     {{ product.discount_percentage }}% OFF
                                 </span>
-
                             {% endif %}
 
-
                             <!-- AJAX WISHLIST TOGGLE -->
-
                             <form
                                 method="POST"
                                 action="{% if product.id in wishlist_product_ids %}{% url 'wishlist:remove_wishlist' product.id %}{% else %}{% url 'wishlist:add_wishlist' product.id %}{% endif %}"
@@ -379,7 +302,6 @@
                                 data-remove-url="{% url 'wishlist:remove_wishlist' product.id %}"
                                 data-wishlisted="{% if product.id in wishlist_product_ids %}true{% else %}false{% endif %}"
                             >
-
                                 {% csrf_token %}
 
                                 <button
@@ -388,16 +310,11 @@
                                     aria-label="{% if product.id in wishlist_product_ids %}Remove {{ product.name }} from wishlist{% else %}Add {{ product.name }} to wishlist{% endif %}"
                                     title="{% if product.id in wishlist_product_ids %}Remove from wishlist{% else %}Add to wishlist{% endif %}"
                                 >
-
                                     <i class="{% if product.id in wishlist_product_ids %}fa-solid{% else %}fa-regular{% endif %} fa-heart"></i>
-
                                 </button>
-
                             </form>
 
-
                         </div>
-
 
                         <!-- Product Information -->
                         <div class="shop-product-info">
@@ -406,6 +323,30 @@
                                 <h3>{{ product.name }}</h3>
                             </a>
 
+                            <!-- PRODUCT RATING -->
+                            <div class="shop-product-rating">
+
+                                {% if product.total_reviews %}
+
+                                    <span class="rating-value">
+                                        {{ product.average_rating|floatformat:1 }}
+                                    </span>
+
+                                    <span class="rating-star">★</span>
+
+                                    <span class="rating-count">
+                                        ({{ product.total_reviews }} reviews)
+                                    </span>
+
+                                {% else %}
+
+                                    <span class="no-rating">
+                                        No reviews yet
+                                    </span>
+
+                                {% endif %}
+
+                            </div>
 
                             <!-- Product Price -->
                             <div class="product-price">
@@ -421,17 +362,14 @@
                                     </span>
 
                                     {% if product.applied_offer %}
-
                                         <small class="offer-label">
                                             {{ product.applied_offer.name }}
                                         </small>
-
                                     {% endif %}
 
                                 {% endif %}
 
                             </div>
-
 
                             <!-- Add to Cart / Stock Status -->
                             {% if product.stock > 0 %}
@@ -447,10 +385,8 @@
                                            value="1">
 
                                     <button type="submit" class="add-to-bag-button">
-
                                         <i class="fa-solid fa-bag-shopping"></i>
                                         Add to Bag
-
                                     </button>
 
                                 </form>
@@ -500,52 +436,37 @@
 
             </div>
 
-
             <!-- Pagination -->
             {% if page_obj.has_other_pages %}
 
                 <div class="shop-pagination">
 
                     {% if page_obj.has_previous %}
-
                         <a href="{% querystring page=page_obj.previous_page_number %}"
                            aria-label="Previous page">
-
                             <i class="fa-solid fa-chevron-left"></i>
-
                         </a>
-
                     {% endif %}
-
 
                     {% for page_number in page_obj.paginator.page_range %}
 
                         {% if page_obj.number == page_number %}
-
                             <span class="current-page">
                                 {{ page_number }}
                             </span>
-
                         {% else %}
-
                             <a href="{% querystring page=page_number %}">
                                 {{ page_number }}
                             </a>
-
                         {% endif %}
 
                     {% endfor %}
 
-
                     {% if page_obj.has_next %}
-
                         <a href="{% querystring page=page_obj.next_page_number %}"
                            aria-label="Next page">
-
                             <i class="fa-solid fa-chevron-right"></i>
-
                         </a>
-
                     {% endif %}
 
                 </div>
@@ -557,6 +478,5 @@
     </div>
 
 </section>
-
 
 {% endblock %}

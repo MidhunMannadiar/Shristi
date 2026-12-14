@@ -26,6 +26,8 @@
     <!-- Custom Image Cropper CSS -->
     <link rel="stylesheet" href="{% static 'admin/css/image_cropper.css' %}">
 
+    <link rel="stylesheet" href="{% static 'reviews/css/admin_reviews.css' %}">
+
     <!-- Font Awesome -->
     <link
         rel="stylesheet"
@@ -152,6 +154,18 @@
                     <span>Offers & Referrals</span>
                 </a>
 
+                <!-- Coupons -->
+<a
+    href="{% url 'coupons:coupon_list' %}"
+    class="nav-link {% if request.resolver_match.namespace == 'coupons' %}active{% endif %}"
+>
+    <span class="nav-icon">
+        <i class="fa-solid fa-ticket-simple"></i>
+    </span>
+
+    <span>Coupons</span>
+</a>
+
 
                 <a
                     href="{% url 'accounts:customer_list' %}"
@@ -163,6 +177,17 @@
 
                     <span>Customers</span>
                 </a>
+
+                <a
+    href="{% url 'accounts:admin_review_list' %}"
+    class="nav-link {% if request.resolver_match.url_name == 'admin_review_list' or request.resolver_match.url_name == 'admin_review_detail' or request.resolver_match.url_name == 'admin_review_delete' %}active{% endif %}"
+>
+    <span class="nav-icon">
+        <i class="fa-solid fa-star"></i>
+    </span>
+
+    <span>Customer Reviews</span>
+</a>
 
             </nav>
 

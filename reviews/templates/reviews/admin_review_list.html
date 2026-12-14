@@ -1,0 +1,217 @@
+
+{% extends "shristi_admin/base.html" %}
+
+{% block title %}Customer Reviews | Shristi Admin{% endblock %}
+
+{% block content %}
+
+<div class="review-admin-page">
+
+    <div class="review-page-header">
+        <div>
+            <h2>Customer Reviews</h2>
+            <p>Manage customer feedback and product ratings.</p>
+        </div>
+    </div>
+
+    <!-- Statistics -->
+    <div class="review-stats-grid">
+
+        <div class="review-stat-card">
+            <span>Total Reviews</span>
+            <h3>{{ total_reviews }}</h3>
+        </div>
+
+        <div class="review-stat-card">
+            <span>Average Rating</span>
+            <h3>
+                {{ average_rating|floatformat:1 }}
+                <i class="fa-solid fa-star"></i>
+            </h3>
+        </div>
+
+        <div class="review-stat-card">
+            <span>5-Star Reviews</span>
+            <h3>{{ rating_counts.5|default:0 }}</h3>
+        </div>
+
+        <div class="review-stat-card">
+            <span>1-Star Reviews</span>
+            <h3>{{ rating_counts.1|default:0 }}</h3>
+        </div>
+
+    </div>
+
+    <!-- Search and Filter -->
+    <div class="review-filter-card">
+
+        <form method="GET" class="review-filter-form">
+
+            <input
+                type="text"
+                name="search"
+                placeholder="Search customer, product or review..."
+                value="{{ search_query }}"
+            >
+
+            <select name="rating">
+                <option value="">All Ratings</option>
+
+                {% for value in "12345" %}
+                    <option
+                        value="{{ value }}"
+                        {% if rating_filter == value %}selected{% endif %}
+                    >
+                        {{ value }} Star{% if value != "1" %}s{% endif %}
+                    </option>
+                {% endfor %}
+            </select>
+
+            <button type="submit" class="review-filter-button">
+                <i class="fa-solid fa-filter"></i>
+                Filter
+            </button>
+
+            <a
+                href="{% url 'accounts:admin_review_list' %}"
+                class="review-reset-button"
+            >
+                Clear
+            </a>
+
+        </form>
+
+    </div>
+
+    <!-- Reviews Table -->
+    <div class="review-table-card">
+
+        <div class="review-table-header">
+            <h3>All Reviews</h3>
+            <span>{{ page_obj.paginator.count }} results</span>
+        </div>
+
+        <div class="review-table-wrapper">
+
+            <table class="review-admin-table">
+
+                <thead>
+                    <tr>
+                        <th>Customer</th>
+                        <th>Product</th>
+                        <th>Review</th>
+                        <th>Rating</th>
+                        <th>Date</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for review in reviews %}
+
+                        <tr>
+
+                            <td>
+                                <strong>
+                                    {{ review.customer.full_name|default:"Customer" }}
+                                </strong>
+                            </td>
+
+                            <td>
+                                {{ review.product.name }}
+                            </td>
+
+                            <td>
+                                <div class="review-title">
+                                    {{ review.title }}
+                                </div>
+
+                                <div class="review-description">
+                                    {{ review.description|truncatechars:65 }}
+                                </div>
+                            </td>
+
+                            <td>
+                                <span class="review-rating">
+                                    {{ review.rating }}
+                                    <i class="fa-solid fa-star"></i>
+                                </span>
+                            </td>
+
+                            <td>
+                                {{ review.created_at|date:"d M Y" }}
+                            </td>
+
+                            <td>
+                                <div class="review-actions">
+
+                                    <a
+                                        href="{% url 'accounts:admin_review_detail' review.id %}"
+                                        class="review-view-button"
+                                        title="View review"
+                                    >
+                                        <i class="fa-solid fa-eye"></i>
+                                    </a>
+
+                                    <a
+                                        href="{% url 'accounts:admin_review_delete' review.id %}"
+                                        class="review-delete-button"
+                                        title="Delete review"
+                                    >
+                                        <i class="fa-solid fa-trash"></i>
+                                    </a>
+
+                                </div>
+                            </td>
+
+                        </tr>
+
+                    {% empty %}
+
+                        <tr>
+                            <td colspan="6" class="review-empty">
+                                <i class="fa-regular fa-comment-dots"></i>
+                                <p>No customer reviews found.</p>
+                            </td>
+                        </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+        <!-- Pagination -->
+        {% if page_obj.has_other_pages %}
+
+            <div class="review-pagination">
+
+                {% if page_obj.has_previous %}
+                    <a href="?search={{ search_query|urlencode }}&rating={{ rating_filter }}&page={{ page_obj.previous_page_number }}">
+                        Previous
+                    </a>
+                {% endif %}
+
+                <span>
+                    Page {{ page_obj.number }}
+                    of {{ page_obj.paginator.num_pages }}
+                </span>
+
+                {% if page_obj.has_next %}
+                    <a href="?search={{ search_query|urlencode }}&rating={{ rating_filter }}&page={{ page_obj.next_page_number }}">
+                        Next
+                    </a>
+                {% endif %}
+
+            </div>
+
+        {% endif %}
+
+    </div>
+
+</div>
+
+{% endblock %}

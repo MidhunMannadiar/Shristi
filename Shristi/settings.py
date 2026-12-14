@@ -57,6 +57,7 @@ INSTALLED_APPS = [
     'wallet.apps.WalletConfig',
     'sales_reports',
     'offers.apps.OffersConfig',
+    'reviews',
 ]
 
 

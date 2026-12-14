@@ -1,15 +1,22 @@
 
 from django.shortcuts import render, get_object_or_404, redirect
 from django.core.paginator import Paginator
-from django.db.models import Q
+from django.db.models import Q, Avg, Count
 from django.http import JsonResponse
 from django.urls import reverse
 from django.conf import settings
 from django.contrib import messages
 from django.core.mail import EmailMessage
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError
+from decimal import Decimal, InvalidOperation
+import logging
 
 from products.models import Product, Category
 from wishlist.services import get_wishlist
+from orders.models import Order, OrderItem
+from reviews.models import Review
+from reviews.forms import ReviewForm
 
 from .forms import ContactForm
 
@@ -51,8 +58,6 @@ def home(request):
                 return redirect("storefront:home")
 
             except Exception:
-                import logging
-
                 logging.exception(
                     "Shristi contact form email sending failed."
                 )
@@ -107,8 +112,7 @@ def shop(request):
             Q(category__name__icontains=search_query)
         )
 
-    # Sorting is applied after offer pricing is calculated so that
-    # price sorting reflects the actual customer-facing selling price.
+    # Sorting options
     sort_options = {
         "newest": "-created_at",
         "oldest": "created_at",
@@ -119,6 +123,7 @@ def shop(request):
     }
 
     sort_by = request.GET.get("sort", "newest")
+
     if sort_by not in sort_options:
         sort_by = "newest"
 
@@ -135,7 +140,7 @@ def shop(request):
             category__id__in=selected_categories
         )
 
-    # Price filtering is based on the effective price after offers.
+    # Price filtering
     min_price = request.GET.get("min_price", "")
     max_price = request.GET.get("max_price", "")
 
@@ -159,34 +164,79 @@ def shop(request):
     elif availability == "out_of_stock":
         products = products.filter(stock=0)
 
-    # Calculate the effective prices once for this filtered result set.
-    from decimal import Decimal, InvalidOperation
+    # Calculate ratings using ALL customer reviews.
+    # No approval/status filtering is required.
+    products = products.annotate(
+        average_rating=Avg("reviews__rating"),
+        total_reviews=Count("reviews", distinct=True)
+    )
+
+    # Convert queryset into a list for price filtering and sorting
     product_list = list(products)
+
     if min_price:
         try:
             minimum = Decimal(min_price)
-            product_list = [p for p in product_list if p.selling_price >= minimum]
-        except InvalidOperation:
+
+            product_list = [
+                product for product in product_list
+                if product.selling_price >= minimum
+            ]
+
+        except (InvalidOperation, ValueError, TypeError):
             min_price = ""
+
     if max_price:
         try:
             maximum = Decimal(max_price)
-            product_list = [p for p in product_list if p.selling_price <= maximum]
-        except InvalidOperation:
+
+            product_list = [
+                product for product in product_list
+                if product.selling_price <= maximum
+            ]
+
+        except (InvalidOperation, ValueError, TypeError):
             max_price = ""
 
+    # Apply sorting
     if sort_by == "price_low":
-        product_list.sort(key=lambda p: (p.selling_price, p.name.lower()))
+        product_list.sort(
+            key=lambda product: (
+                product.selling_price,
+                product.name.lower()
+            )
+        )
+
     elif sort_by == "price_high":
-        product_list.sort(key=lambda p: (p.selling_price, p.name.lower()), reverse=True)
+        product_list.sort(
+            key=lambda product: (
+                product.selling_price,
+                product.name.lower()
+            ),
+            reverse=True
+        )
+
     elif sort_by == "oldest":
-        product_list.sort(key=lambda p: p.created_at)
+        product_list.sort(
+            key=lambda product: product.created_at
+        )
+
     elif sort_by == "name_az":
-        product_list.sort(key=lambda p: p.name.lower())
+        product_list.sort(
+            key=lambda product: product.name.lower()
+        )
+
     elif sort_by == "name_za":
-        product_list.sort(key=lambda p: p.name.lower(), reverse=True)
+        product_list.sort(
+            key=lambda product: product.name.lower(),
+            reverse=True
+        )
+
     else:
-        product_list.sort(key=lambda p: p.created_at, reverse=True)
+        product_list.sort(
+            key=lambda product: product.created_at,
+            reverse=True
+        )
 
     # Pagination
     paginator = Paginator(product_list, per_page)
@@ -194,7 +244,7 @@ def shop(request):
     page_number = request.GET.get("page")
     page_obj = paginator.get_page(page_number)
 
-    # Wishlist product IDs for the shop page
+    # Wishlist product IDs
     wishlist_products = get_wishlist(request)
 
     wishlist_product_ids = [
@@ -275,23 +325,87 @@ def product_detail(request, slug):
         category__is_active=True
     )
 
+    # Product gallery images
     gallery_images = product.gallery_images.all()
 
+    # Similar products with ratings from ALL reviews
     similar_products = Product.objects.filter(
         category=product.category,
         is_active=True,
         category__is_active=True
     ).exclude(
         id=product.id
-    ).order_by("-created_at")[:3]
+    ).annotate(
+        average_rating=Avg("reviews__rating"),
+        total_reviews=Count("reviews", distinct=True)
+    ).order_by(
+        "-created_at"
+    )[:3]
 
-    # Check whether this product is already in the wishlist
+    # Wishlist
     wishlist_products = get_wishlist(request)
-
     is_in_wishlist = product in wishlist_products
 
+    # Product pricing
     from offers.services import get_product_pricing
+
     pricing = get_product_pricing(product)
+
+    # Get ALL customer reviews.
+    # Reviews are published immediately after submission.
+    reviews = Review.objects.filter(
+        product=product
+    ).select_related(
+        "customer"
+    ).order_by(
+        "-created_at"
+    )
+
+    # Rating summary using all reviews
+    rating_summary = reviews.aggregate(
+        average_rating=Avg("rating"),
+        total_reviews=Count("id")
+    )
+
+    average_rating = rating_summary["average_rating"] or 0
+    total_reviews = rating_summary["total_reviews"] or 0
+
+    # Review pagination
+    review_paginator = Paginator(reviews, 5)
+
+    review_page_number = request.GET.get("reviews_page")
+
+    reviews_page_obj = review_paginator.get_page(
+        review_page_number
+    )
+
+    # Review submission eligibility
+    can_review = False
+    has_reviewed = False
+    existing_review = None
+
+    if request.user.is_authenticated:
+
+        # Check whether this customer has already reviewed
+        existing_review = Review.objects.filter(
+            product=product,
+            customer=request.user
+        ).first()
+
+        has_reviewed = existing_review is not None
+
+        # Only customers with a delivered and paid order
+        # can submit a review.
+        if not has_reviewed:
+            can_review = OrderItem.objects.filter(
+                order__user=request.user,
+                product=product,
+                order__status=Order.OrderStatus.DELIVERED,
+                order__payment_status=Order.PaymentStatus.PAID
+            ).exists()
+
+    # Review form
+    review_form = ReviewForm()
 
     context = {
         "product": product,
@@ -299,6 +413,16 @@ def product_detail(request, slug):
         "gallery_images": gallery_images,
         "similar_products": similar_products,
         "is_in_wishlist": is_in_wishlist,
+
+        # Review information
+        "reviews": reviews_page_obj,
+        "reviews_page_obj": reviews_page_obj,
+        "average_rating": average_rating,
+        "total_reviews": total_reviews,
+        "can_review": can_review,
+        "has_reviewed": has_reviewed,
+        "existing_review": existing_review,
+        "review_form": review_form,
     }
 
     return render(

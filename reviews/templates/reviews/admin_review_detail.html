@@ -1,0 +1,150 @@
+
+{% extends "shristi_admin/base.html" %}
+
+{% block title %}Review Details | Shristi Admin{% endblock %}
+
+{% block content %}
+
+<div class="review-admin-page">
+
+    <div class="review-page-header">
+        <div>
+            <h2>Review Details</h2>
+            <p>View customer feedback and reply to reviews.</p>
+        </div>
+
+        <a
+            href="{% url 'accounts:admin_review_list' %}"
+            class="review-reset-button"
+        >
+            <i class="fa-solid fa-arrow-left"></i>
+            Back to Reviews
+        </a>
+    </div>
+
+    <div class="review-detail-card">
+
+        <div class="review-detail-section">
+            <span>Customer</span>
+            <h3>{{ review.customer.full_name|default:"Customer" }}</h3>
+        </div>
+
+        <div class="review-detail-section">
+            <span>Product</span>
+            <h3>{{ review.product.name }}</h3>
+        </div>
+
+        <div class="review-detail-section">
+            <span>Rating</span>
+            <h3 class="review-rating">
+                {{ review.rating }}/5
+                <i class="fa-solid fa-star"></i>
+            </h3>
+        </div>
+
+        <div class="review-detail-section">
+            <span>Review Title</span>
+            <h3>{{ review.title }}</h3>
+        </div>
+
+        <div class="review-detail-section">
+            <span>Description</span>
+            <p>{{ review.description|linebreaksbr }}</p>
+        </div>
+
+        {% if review.image %}
+            <div class="review-detail-section">
+                <span>Customer Uploaded Image</span>
+
+                <a href="{{ review.image.url }}" target="_blank" rel="noopener">
+                    <img
+                        src="{{ review.image.url }}"
+                        alt="Customer review image"
+                        class="review-detail-image"
+                    >
+                </a>
+            </div>
+        {% endif %}
+
+        <div class="review-detail-section">
+            <span>Submitted On</span>
+            <p>{{ review.created_at|date:"d M Y, h:i A" }}</p>
+        </div>
+
+        <!-- ADMIN REPLY -->
+
+        <div class="review-reply-section">
+
+            <div class="review-reply-heading">
+
+                <h3>
+                    <i class="fa-solid fa-reply"></i>
+                    Reply to Customer
+                </h3>
+
+                {% if review.admin_reply %}
+                    <span class="review-replied-status">
+                        <i class="fa-solid fa-check-circle"></i>
+                        Replied
+                    </span>
+                {% else %}
+                    <span class="review-pending-status">
+                        Not Replied
+                    </span>
+                {% endif %}
+
+            </div>
+
+            <form method="POST">
+                {% csrf_token %}
+
+                <label for="admin_reply">
+                    Your Reply
+                </label>
+
+                <textarea
+                    name="admin_reply"
+                    id="admin_reply"
+                    rows="5"
+                    placeholder="Write a reply to the customer..."
+                    required
+                >{{ review.admin_reply }}</textarea>
+
+                <div class="review-reply-actions">
+
+                    <button
+                        type="submit"
+                        class="review-send-reply-button"
+                    >
+                        <i class="fa-solid fa-paper-plane"></i>
+
+                        {% if review.admin_reply %}
+                            Update Reply
+                        {% else %}
+                            Send Reply
+                        {% endif %}
+                    </button>
+
+                </div>
+
+            </form>
+
+        </div>
+
+        <div class="review-detail-actions">
+
+            <a
+                href="{% url 'accounts:admin_review_delete' review.id %}"
+                class="review-delete-action"
+            >
+                <i class="fa-solid fa-trash"></i>
+                Delete Review
+            </a>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}

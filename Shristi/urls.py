@@ -33,6 +33,7 @@ urlpatterns = [
     path("", include("coupons.urls")),
     path("wallet/", include("wallet.urls")),
     path("", include("offers.urls")),
+    path('reviews/', include('reviews.urls')),
 ]
 if settings.DEBUG:
     urlpatterns += static(

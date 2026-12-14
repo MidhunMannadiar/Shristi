@@ -695,3 +695,37 @@ body.filter-drawer-open {
 .wishlist-button.active i {
     color: var(--brown);
 }
+
+
+
+/* =====================================
+   SHOP PRODUCT RATINGS
+===================================== */
+
+.shop-product-rating {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin: 7px 0 10px;
+    font-family: 'Jost', sans-serif;
+    font-size: 13px;
+}
+
+.shop-product-rating .rating-value {
+    color: #49382C;
+    font-weight: 600;
+}
+
+.shop-product-rating .rating-star {
+    color: #A8954F;
+    font-size: 16px;
+}
+
+.shop-product-rating .rating-count {
+    color: #8A8178;
+}
+
+.shop-product-rating .no-rating {
+    color: #9A9188;
+    font-size: 12px;
+}
