@@ -1,6 +1,5 @@
 
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import Q
 from django.shortcuts import (
@@ -8,6 +7,7 @@ from django.shortcuts import (
     redirect,
     get_object_or_404,
 )
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from accounts.views import admin_required
@@ -24,18 +24,39 @@ def coupon_list(request):
     search_query = request.GET.get("q", "").strip()
     status_filter = request.GET.get("status", "")
 
+    now = timezone.now()
+
     # Search coupons
     if search_query:
         coupons = coupons.filter(
             Q(code__icontains=search_query)
         )
 
-    # Filter by status
+    # Filter coupons by status
     if status_filter == "active":
-        coupons = coupons.filter(is_active=True)
+        coupons = coupons.filter(
+            is_active=True,
+            valid_from__lte=now,
+            valid_to__gte=now
+        )
 
     elif status_filter == "inactive":
-        coupons = coupons.filter(is_active=False)
+        coupons = coupons.filter(
+            is_active=False,
+            valid_to__gte=now
+        )
+
+    elif status_filter == "expired":
+        coupons = coupons.filter(
+            valid_to__lt=now
+        )
+
+    elif status_filter == "scheduled":
+        coupons = coupons.filter(
+            is_active=True,
+            valid_from__gt=now,
+            valid_to__gte=now
+        )
 
     # Pagination
     paginator = Paginator(coupons, 10)
@@ -168,16 +189,43 @@ def coupon_toggle_status(request, coupon_id):
         id=coupon_id
     )
 
+    now = timezone.now()
+
+    # Prevent status changes for expired coupons
+    if now > coupon.valid_to:
+
+        messages.warning(
+            request,
+            "Expired coupons cannot be activated or deactivated."
+        )
+
+        return redirect("coupons:coupon_list")
+
+    # Prevent activation/deactivation before validity starts
+    if now < coupon.valid_from:
+
+        messages.warning(
+            request,
+            "Scheduled coupons cannot be activated or deactivated yet."
+        )
+
+        return redirect("coupons:coupon_list")
+
     coupon.is_active = not coupon.is_active
-    coupon.save(update_fields=["is_active", "updated_at"])
+
+    coupon.save(
+        update_fields=["is_active", "updated_at"]
+    )
 
     if coupon.is_active:
+
         messages.success(
             request,
             "Coupon activated successfully."
         )
 
     else:
+
         messages.success(
             request,
             "Coupon deactivated successfully."

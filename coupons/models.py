@@ -69,6 +69,31 @@ class Coupon(models.Model):
     def __str__(self):
         return self.code
 
+    @property
+    def is_expired(self):
+        return timezone.now() > self.valid_to
+
+    @property
+    def display_status(self):
+        now = timezone.now()
+
+        if now > self.valid_to:
+            return "expired"
+
+        if not self.is_active:
+            return "inactive"
+
+        if now < self.valid_from:
+            return "scheduled"
+
+        return "active"
+
+    @property
+    def can_toggle_status(self):
+        now = timezone.now()
+
+        return self.valid_from <= now <= self.valid_to
+
     def is_valid(self):
         now = timezone.now()
 

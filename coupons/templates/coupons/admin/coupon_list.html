@@ -46,7 +46,8 @@ Coupon Management | Shristi Admin
 
             <select name="status">
 
-                <option value="">
+                <option value=""
+                    {% if not status_filter %}selected{% endif %}>
                     All Status
                 </option>
 
@@ -58,6 +59,16 @@ Coupon Management | Shristi Admin
                 <option value="inactive"
                     {% if status_filter == "inactive" %}selected{% endif %}>
                     Inactive
+                </option>
+
+                <option value="expired"
+                    {% if status_filter == "expired" %}selected{% endif %}>
+                    Expired
+                </option>
+
+                <option value="scheduled"
+                    {% if status_filter == "scheduled" %}selected{% endif %}>
+                    Scheduled
                 </option>
 
             </select>
@@ -150,16 +161,28 @@ Coupon Management | Shristi Admin
                             <!-- Status -->
                             <td>
 
-                                {% if coupon.is_active %}
+                                {% if coupon.display_status == "active" %}
 
                                     <span class="coupon-status coupon-status-active">
                                         Active
                                     </span>
 
-                                {% else %}
+                                {% elif coupon.display_status == "inactive" %}
 
                                     <span class="coupon-status coupon-status-inactive">
                                         Inactive
+                                    </span>
+
+                                {% elif coupon.display_status == "expired" %}
+
+                                    <span class="coupon-status coupon-status-expired">
+                                        Expired
+                                    </span>
+
+                                {% elif coupon.display_status == "scheduled" %}
+
+                                    <span class="coupon-status coupon-status-scheduled">
+                                        Scheduled
                                     </span>
 
                                 {% endif %}
@@ -177,31 +200,35 @@ Coupon Management | Shristi Admin
                                         Edit
                                     </a>
 
-                                    <form
-                                        method="POST"
-                                        action="{% url 'coupons:coupon_toggle_status' coupon.id %}">
+                                    {% if coupon.can_toggle_status %}
 
-                                        {% csrf_token %}
+                                        <form
+                                            method="POST"
+                                            action="{% url 'coupons:coupon_toggle_status' coupon.id %}">
 
-                                        {% if coupon.is_active %}
+                                            {% csrf_token %}
 
-                                            <button
-                                                type="submit"
-                                                class="coupon-btn coupon-btn-warning">
-                                                Deactivate
-                                            </button>
+                                            {% if coupon.is_active %}
 
-                                        {% else %}
+                                                <button
+                                                    type="submit"
+                                                    class="coupon-btn coupon-btn-warning">
+                                                    Deactivate
+                                                </button>
 
-                                            <button
-                                                type="submit"
-                                                class="coupon-btn coupon-btn-success">
-                                                Activate
-                                            </button>
+                                            {% else %}
 
-                                        {% endif %}
+                                                <button
+                                                    type="submit"
+                                                    class="coupon-btn coupon-btn-success">
+                                                    Activate
+                                                </button>
 
-                                    </form>
+                                            {% endif %}
+
+                                        </form>
+
+                                    {% endif %}
 
                                     <a
                                         href="{% url 'coupons:coupon_delete' coupon.id %}"

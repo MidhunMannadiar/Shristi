@@ -577,3 +577,16 @@
         width: 100%;
     }
 }
+
+
+/* Expired Coupon Status */
+.coupon-status-expired {
+    background-color: #fee2e2;
+    color: #b91c1c;
+}
+
+/* Scheduled Coupon Status */
+.coupon-status-scheduled {
+    background-color: #fef3c7;
+    color: #92400e;
+}
