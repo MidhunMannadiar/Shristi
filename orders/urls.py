@@ -1,4 +1,3 @@
-
 from django.urls import path
 from . import views
 
@@ -14,13 +13,21 @@ urlpatterns = [
         name="my_orders"
     ),
 
+    # Parent order overview
     path(
         "my-orders/<str:order_id>/",
         views.customer_order_detail,
         name="customer_order_detail"
     ),
 
-    # Invoice preview - before generic request URL
+    # Individual product order details
+    path(
+        "my-orders/<str:order_id>/items/<int:item_id>/",
+        views.customer_order_item_detail,
+        name="customer_order_item_detail"
+    ),
+
+    # Parent invoice
     path(
         "my-orders/<str:order_id>/invoice/",
         views.customer_invoice_preview,
@@ -33,13 +40,19 @@ urlpatterns = [
         name="customer_invoice_pdf"
     ),
 
-    # Keep this after the invoice preview URL
+    # Individual product cancellation / return
+    path(
+        "my-orders/<str:order_id>/items/<int:item_id>/<str:request_type>/",
+        views.customer_order_request,
+        name="customer_order_item_request"
+    ),
+
+    # Keep the old parent-level request URL for compatibility
     path(
         "my-orders/<str:order_id>/<str:request_type>/",
         views.customer_order_request,
         name="customer_order_request"
     ),
-
 
     # ADMIN ORDER URLS
 

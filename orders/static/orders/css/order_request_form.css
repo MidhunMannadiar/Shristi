@@ -1,4 +1,8 @@
 
+/* =========================================
+   ORDER REQUEST PAGE
+========================================= */
+
 .order-request-page {
     background: #F8F6F1;
     min-height: 75vh;
@@ -8,6 +12,7 @@
 }
 
 .order-request-container {
+    width: 100%;
     max-width: 680px;
     margin: 0 auto;
 }
@@ -27,9 +32,14 @@
 
 .order-request-heading p {
     font-size: 13px;
+    line-height: 1.7;
     color: #88796D;
     margin: 0;
 }
+
+/* =========================================
+   MAIN CARD
+========================================= */
 
 .order-request-card {
     background: #FFFFFF;
@@ -37,6 +47,10 @@
     border-radius: 8px;
     padding: 35px;
 }
+
+/* =========================================
+   ORDER INFORMATION
+========================================= */
 
 .order-request-order-info {
     background: #F8F6F1;
@@ -61,27 +75,111 @@
     font-weight: 600;
 }
 
+/* =========================================
+   PRODUCT SELECTION
+========================================= */
+
 .order-request-products {
     margin-bottom: 25px;
 }
 
 .order-request-products h3 {
-    font-size: 13px;
+    font-family: "Jost", sans-serif;
+    font-size: 14px;
     font-weight: 600;
     color: #49382C;
     margin: 0 0 12px;
 }
 
 .order-request-product {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
     border-bottom: 1px solid #EAE1D7;
-    padding: 10px 0;
-    font-size: 13px;
+    padding: 17px 0;
     color: #755B46;
 }
 
 .order-request-product:last-child {
     border-bottom: none;
 }
+
+.order-request-product-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.order-request-product-info > strong {
+    display: block;
+    color: #49382C;
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 7px;
+}
+
+.order-request-product-info p {
+    margin: 4px 0;
+    color: #88796D;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.order-request-product-info p strong {
+    display: inline;
+    color: #755B46;
+    font-size: 12px;
+}
+
+/* =========================================
+   QUANTITY INPUT
+========================================= */
+
+.order-request-quantity {
+    width: 110px;
+    flex-shrink: 0;
+}
+
+.order-request-quantity label {
+    display: block;
+    margin-bottom: 7px;
+    color: #49382C;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.order-request-quantity input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 11px;
+    border: 1px solid #E3D8C8;
+    border-radius: 5px;
+    background: #FFFFFF;
+    color: #49382C;
+    font-family: "Jost", sans-serif;
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.2s ease;
+}
+
+.order-request-quantity input:focus {
+    border-color: #A89580;
+}
+
+.order-request-quantity input:disabled {
+    background: #F1EDE5;
+    color: #A89580;
+    cursor: not-allowed;
+}
+
+.order-request-quantity input::-webkit-inner-spin-button,
+.order-request-quantity input::-webkit-outer-spin-button {
+    opacity: 1;
+}
+
+/* =========================================
+   FORM FIELDS
+========================================= */
 
 .order-request-field {
     margin-bottom: 22px;
@@ -108,6 +206,7 @@
     font-size: 13px;
     padding: 13px;
     outline: none;
+    transition: border-color 0.2s ease;
 }
 
 .order-request-card select:focus,
@@ -122,8 +221,40 @@
     line-height: 1.6;
 }
 
+.order-request-card select {
+    cursor: pointer;
+}
+
 .order-request-card input[type="file"] {
     background: #F8F6F1;
+    cursor: pointer;
+}
+
+/* =========================================
+   CUSTOM REASON
+========================================= */
+
+.order-request-custom-reason {
+    margin-top: 15px;
+}
+
+.order-request-custom-reason[hidden] {
+    display: none !important;
+}
+
+/* =========================================
+   RETURN IMAGE UPLOAD
+========================================= */
+
+.order-request-image-upload {
+    margin-top: 25px;
+    margin-bottom: 22px;
+}
+
+.optional-label {
+    color: #88796D;
+    font-size: 11px;
+    font-weight: 400;
 }
 
 .order-request-help {
@@ -133,15 +264,7 @@
     margin: 9px 0 0;
 }
 
-.optional-label {
-    color: #88796D;
-    font-size: 11px;
-    font-weight: 400;
-}
-
-.order-request-image-upload {
-    margin-top: 25px;
-}
+/* Image preview */
 
 #returnImagePreviewContainer {
     margin-top: 15px;
@@ -172,6 +295,24 @@
     cursor: pointer;
 }
 
+/* =========================================
+   WARNING MESSAGE
+========================================= */
+
+.order-request-warning {
+    background: #F8F6F1;
+    border-left: 3px solid #A89580;
+    padding: 13px 15px;
+    color: #755B46;
+    font-size: 12px;
+    line-height: 1.7;
+    margin-bottom: 25px;
+}
+
+/* =========================================
+   ACTION BUTTONS
+========================================= */
+
 .order-request-actions {
     display: flex;
     justify-content: space-between;
@@ -184,6 +325,7 @@
     color: #755B46;
     font-size: 12px;
     text-decoration: none;
+    transition: color 0.2s ease;
 }
 
 .order-request-back:hover {
@@ -208,14 +350,9 @@
     background: #49382C;
 }
 
-.order-request-warning {
-    background: #F8F6F1;
-    border-left: 3px solid #A89580;
-    padding: 13px 15px;
-    color: #755B46;
-    font-size: 12px;
-    line-height: 1.6;
-    margin-bottom: 25px;
+.order-request-submit:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
 }
 
 /* =========================================
@@ -410,23 +547,38 @@
     cursor: wait;
 }
 
+/* =========================================
+   ANIMATIONS
+========================================= */
+
 @keyframes cancelIconAppear {
     0% {
         opacity: 0;
         transform: scale(0.6);
     }
+
     70% {
         transform: scale(1.1);
     }
+
     100% {
         opacity: 1;
         transform: scale(1);
     }
 }
 
+/* =========================================
+   RESPONSIVE DESIGN
+========================================= */
+
 @media (max-width: 600px) {
+
     .order-request-page {
         padding: 35px 15px;
+    }
+
+    .order-request-heading {
+        margin-bottom: 25px;
     }
 
     .order-request-heading h1 {
@@ -435,6 +587,17 @@
 
     .order-request-card {
         padding: 22px;
+    }
+
+    .order-request-product {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .order-request-quantity {
+        width: 100%;
+        max-width: 150px;
     }
 
     .order-request-actions {
@@ -458,7 +621,7 @@
         font-size: 26px;
     }
 
-    .cancel-confirm-actions {
+    .cancel-confirm-actions {   
         flex-direction: column-reverse;
     }
 }

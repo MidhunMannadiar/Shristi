@@ -81,6 +81,9 @@ MIDDLEWARE = [
 
     "django.contrib.auth.middleware.AuthenticationMiddleware",
 
+    # Prevent authenticated pages from being restored after logout.
+    "accounts.middleware.NoCacheAuthenticatedPagesMiddleware",
+
     # Django messages
     "django.contrib.messages.middleware.MessageMiddleware",
 

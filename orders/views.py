@@ -1,22 +1,39 @@
-from django.contrib import messages
-from django.contrib.auth.decorators import login_required
-from django.shortcuts import render, get_object_or_404, redirect
-from products.models import Product, InventoryTransaction
-from accounts.views import admin_required
-from django.db import transaction
-from django.utils import timezone
 
-from .models import Order, OrderRequest
-
-from django.db.models import Count, Q
-
+from decimal import Decimal, ROUND_HALF_UP
 from io import BytesIO
 from html import escape as html_escape
 
+from django import forms
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
+from django.core.paginator import Paginator
+from django.db import transaction
+from django.db.models import (
+    Count,
+    Q,
+    Sum,
+    F,
+    ExpressionWrapper,
+    DecimalField,
+)
 from django.http import HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+
+from products.models import Product, InventoryTransaction
+from accounts.views import admin_required
+
+from .models import Order, OrderItem, OrderRequest
+
+from wallet.models import Wallet
+from wallet.services import refund_wallet
+
+from offers.referrals import reward_referral_for_delivered_order
 
 from reportlab.lib import colors
-from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
+from reportlab.lib.enums import TA_LEFT, TA_RIGHT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import mm
@@ -28,34 +45,50 @@ from reportlab.platypus import (
     TableStyle,
 )
 
-from django import forms
-from django.core.exceptions import ValidationError
 
-from django.conf import settings
-from django.core.paginator import Paginator
+# =========================================================
+# COMMON HELPERS
+# =========================================================
 
-from wallet.models import Wallet
-from wallet.services import refund_wallet
+def calculate_item_refund(order, order_item, quantity):
+    """Calculate the refund for the requested product quantity."""
 
-# Referral reward service
-from offers.referrals import reward_referral_for_delivered_order
+    quantity = int(quantity)
+
+    if quantity <= 0:
+        return Decimal("0.00")
+
+    unit_price = Decimal(str(order_item.selling_price))
+    item_amount = unit_price * quantity
+
+    product_total = Decimal(str(order.product_total or 0))
+    coupon_discount = Decimal(str(order.coupon_discount or 0))
+
+    if product_total > 0 and coupon_discount > 0:
+        allocated_discount = (
+            coupon_discount * item_amount / product_total
+        )
+    else:
+        allocated_discount = Decimal("0.00")
+
+    refund_amount = max(
+        item_amount - allocated_discount,
+        Decimal("0.00")
+    )
+
+    return refund_amount.quantize(
+        Decimal("0.01"),
+        rounding=ROUND_HALF_UP
+    )
 
 
-# =========================================
-# REFUND ORDER AMOUNT TO CUSTOMER WALLET
-# =========================================
+def refund_request_to_wallet(customer_request):
+    """Credit an individual cancellation or return refund."""
 
-def refund_order_to_wallet(order, refund_type):
-    """
-    Refund the complete order amount to the customer's wallet.
+    if customer_request.refunded_at:
+        return False
 
-    Supports:
-    - Customer cancellation
-    - Admin cancellation
-    - Completed returns
-
-    Duplicate refunds are prevented using a unique reference.
-    """
+    order = customer_request.order
 
     if order.payment_status not in [
         Order.PaymentStatus.PAID,
@@ -65,92 +98,307 @@ def refund_order_to_wallet(order, refund_type):
             "This order is not eligible for a wallet refund."
         )
 
+    amount = Decimal(
+        str(customer_request.refund_amount or 0)
+    )
+
+    if amount <= 0:
+        raise ValidationError(
+            "The refund amount must be greater than zero."
+        )
+
     wallet, created = Wallet.objects.get_or_create(
         user=order.user
     )
 
     reference = (
-        f"ORDER_{refund_type.upper()}_REFUND_{order.pk}"
+        f"ORDER_ITEM_{customer_request.request_type.upper()}"
+        f"_REFUND_{customer_request.pk}"
     )
 
     refund_wallet(
         wallet_id=wallet.pk,
-        amount=order.grand_total,
+        amount=amount,
         reference=reference,
         description=(
-            f"{refund_type.title()} refund for "
-            f"order {order.order_id}"
+            f"{customer_request.get_request_type_display()} "
+            f"refund for {customer_request.order_item.product_name} "
+            f"in order {order.order_id} "
+            f"(Qty: {customer_request.quantity})"
         ),
     )
 
-    order.payment_status = Order.PaymentStatus.REFUNDED
+    customer_request.refunded_at = timezone.now()
+    customer_request.save(update_fields=["refunded_at"])
 
-    order.save(
-        update_fields=[
-            "payment_status",
-            "updated_at",
+    return True
+
+
+def get_item_available_quantity(order_item):
+    """
+    Quantity available for another cancellation or return request.
+
+    Pending return quantities are reserved to prevent duplicate
+    requests for the same units.
+    """
+
+    pending_return_quantity = (
+        OrderRequest.objects.filter(
+            order_item=order_item,
+            request_type=OrderRequest.RequestType.RETURN,
+            status=OrderRequest.RequestStatus.PENDING,
+        ).aggregate(total=Sum("quantity"))["total"] or 0
+    )
+
+    return max(
+        0,
+        order_item.quantity
+        - order_item.cancelled_quantity
+        - order_item.returned_quantity
+        - pending_return_quantity
+    )
+
+
+def get_item_image_url(item):
+    """Build the product image URL from the stored snapshot."""
+
+    if not item.product_image:
+        return ""
+
+    media_url = settings.MEDIA_URL or "/media/"
+    image_value = item.product_image.strip()
+
+    if image_value.startswith(
+        ("http://", "https://", "//")
+    ):
+        return image_value
+
+    if image_value.startswith(media_url):
+        return image_value
+
+    return (
+        f"{media_url.rstrip('/')}/"
+        f"{image_value.lstrip('/')}"
+    )
+
+
+def get_tracking_steps():
+    return [
+        {
+            "status": OrderItem.ItemStatus.PENDING,
+            "label": "Order Placed",
+            "icon": "fa-bag-shopping",
+        },
+        {
+            "status": OrderItem.ItemStatus.CONFIRMED,
+            "label": "Confirmed",
+            "icon": "fa-box-open",
+        },
+        {
+            "status": OrderItem.ItemStatus.PROCESSING,
+            "label": "Processing",
+            "icon": "fa-box",
+        },
+        {
+            "status": OrderItem.ItemStatus.SHIPPED,
+            "label": "Shipped",
+            "icon": "fa-truck",
+        },
+        {
+            "status": OrderItem.ItemStatus.OUT_FOR_DELIVERY,
+            "label": "Out for Delivery",
+            "icon": "fa-truck-fast",
+        },
+        {
+            "status": OrderItem.ItemStatus.DELIVERED,
+            "label": "Delivered",
+            "icon": "fa-house-circle-check",
+        },
+    ]
+
+
+def update_item_terminal_status(order_item):
+    """
+    Update the item status when all its units have been
+    cancelled or returned.
+
+    Partial cancellation/return does not change the status
+    of the remaining units.
+    """
+
+    if order_item.remaining_quantity > 0:
+        return
+
+    if order_item.returned_quantity > 0:
+        order_item.status = OrderItem.ItemStatus.RETURNED
+    else:
+        order_item.status = OrderItem.ItemStatus.CANCELLED
+
+    order_item.save(update_fields=["status"])
+
+
+def update_order_terminal_status(order):
+    """
+    Synchronize the parent order's summary status from its items.
+    """
+
+    items = list(order.items.all())
+
+    if not items:
+        return
+
+    active_items = [
+        item for item in items
+        if item.remaining_quantity > 0
+    ]
+
+    if not active_items:
+
+        if any(item.returned_quantity > 0 for item in items):
+            new_status = Order.OrderStatus.RETURNED
+        else:
+            new_status = Order.OrderStatus.CANCELLED
+
+    else:
+
+        status_priority = [
+            OrderItem.ItemStatus.PENDING,
+            OrderItem.ItemStatus.CONFIRMED,
+            OrderItem.ItemStatus.PROCESSING,
+            OrderItem.ItemStatus.SHIPPED,
+            OrderItem.ItemStatus.OUT_FOR_DELIVERY,
+            OrderItem.ItemStatus.DELIVERED,
         ]
+
+        active_statuses = [
+            item.status for item in active_items
+        ]
+
+        new_status = min(
+            active_statuses,
+            key=lambda status: (
+                status_priority.index(status)
+                if status in status_priority
+                else 0
+            )
+        )
+
+    if order.status != new_status:
+        order.status = new_status
+        order.save(update_fields=["status", "updated_at"])
+
+    all_remaining_delivered = all(
+        item.status == OrderItem.ItemStatus.DELIVERED
+        or item.remaining_quantity == 0
+        for item in items
+    )
+
+    if (
+        all_remaining_delivered
+        and order.payment_method == Order.PaymentMethod.CASH_ON_DELIVERY
+        and order.payment_status == Order.PaymentStatus.PENDING
+    ):
+        order.payment_status = Order.PaymentStatus.PAID
+        order.save(update_fields=["payment_status", "updated_at"])
+
+    reward_referral_for_delivered_order(order)
+
+
+def restock_order_item(
+    order,
+    customer_request,
+    admin_user,
+    transaction_type,
+):
+    """Restock only the quantity associated with one request."""
+
+    order_item = customer_request.order_item
+
+    if not order_item or not order_item.product_id:
+        return False
+
+    already_processed = InventoryTransaction.objects.filter(
+        order_request=customer_request,
+        transaction_type=transaction_type,
+    ).exists()
+
+    if already_processed:
+        return False
+
+    product = (
+        Product.objects
+        .select_for_update()
+        .filter(pk=order_item.product_id)
+        .first()
+    )
+
+    if not product:
+        return False
+
+    quantity = customer_request.quantity
+
+    if quantity <= 0:
+        return False
+
+    stock_before = product.stock
+    stock_after = stock_before + quantity
+
+    product.stock = stock_after
+    product.save(update_fields=["stock", "updated_at"])
+
+    InventoryTransaction.objects.create(
+        product=product,
+        order=order,
+        order_item=order_item,
+        order_request=customer_request,
+        transaction_type=transaction_type,
+        quantity=quantity,
+        stock_before=stock_before,
+        stock_after=stock_after,
+        note=(
+            f"{customer_request.get_request_type_display()} "
+            f"restock for order {order.order_id}. "
+            f"Quantity: {quantity}."
+        ),
+        created_by=admin_user,
     )
 
     return True
 
 
-# =========================================
+# =========================================================
 # ADMIN ORDER LIST
-# =========================================
+# =========================================================
 
 @admin_required
 def admin_order_list(request):
 
-    # =================================
-    # SEARCH, SORT AND FILTER VALUES
-    # =================================
-
-    search_query = request.GET.get(
-        "q",
-        ""
-    ).strip()
-
-    sort_by = request.GET.get(
-        "sort",
-        "latest"
-    )
+    search_query = request.GET.get("q", "").strip()
+    sort_by = request.GET.get("sort", "latest")
 
     delivery_status = request.GET.get(
-        "delivery_status",
-        ""
+        "delivery_status", ""
     ).strip()
 
     payment_status = request.GET.get(
-        "payment_status",
-        ""
+        "payment_status", ""
     ).strip()
 
-    # =================================
-    # STATUS CHOICES
-    # =================================
+    delivery_status_choices = Order._meta.get_field(
+        "status"
+    ).choices
 
-    delivery_status_choices = (
-        Order._meta.get_field("status").choices
-    )
-
-    payment_status_choices = (
-        Order._meta.get_field("payment_status").choices
-    )
+    payment_status_choices = Order._meta.get_field(
+        "payment_status"
+    ).choices
 
     valid_delivery_statuses = {
-        value
-        for value, label in delivery_status_choices
+        value for value, label in delivery_status_choices
     }
 
     valid_payment_statuses = {
-        value
-        for value, label in payment_status_choices
+        value for value, label in payment_status_choices
     }
-
-    # =================================
-    # BASE ORDER QUERYSET
-    # =================================
 
     orders = (
         Order.objects
@@ -169,13 +417,7 @@ def admin_order_list(request):
         )
     )
 
-    # =================================
-    # SEARCH
-    # ORDER ID / PRODUCT / CUSTOMER
-    # =================================
-
     if search_query:
-
         orders = orders.filter(
             Q(order_id__icontains=search_query)
             | Q(items__product_name__icontains=search_query)
@@ -184,37 +426,15 @@ def admin_order_list(request):
             | Q(phone_number__icontains=search_query)
         ).distinct()
 
-    # =================================
-    # DELIVERY STATUS FILTER
-    # =================================
-
     if delivery_status in valid_delivery_statuses:
-
-        orders = orders.filter(
-            status=delivery_status
-        )
-
+        orders = orders.filter(status=delivery_status)
     else:
-
         delivery_status = ""
 
-    # =================================
-    # PAYMENT STATUS FILTER
-    # =================================
-
     if payment_status in valid_payment_statuses:
-
-        orders = orders.filter(
-            payment_status=payment_status
-        )
-
+        orders = orders.filter(payment_status=payment_status)
     else:
-
         payment_status = ""
-
-    # =================================
-    # SORTING
-    # =================================
 
     sort_options = {
         "latest": "-order_date",
@@ -226,7 +446,6 @@ def admin_order_list(request):
     }
 
     if sort_by not in sort_options:
-
         sort_by = "latest"
 
     orders = orders.order_by(
@@ -235,93 +454,29 @@ def admin_order_list(request):
         "-pk",
     )
 
-    # =================================
-    # TOTAL FILTERED ORDERS
-    # =================================
-
     total_orders = orders.count()
-
     all_orders_count = Order.objects.count()
 
-    # =================================
-    # PAGINATION
-    # 6 ORDERS PER PAGE
-    # =================================
-
-    paginator = Paginator(
-        orders,
-        6
-    )
-
-    page_obj = paginator.get_page(
-        request.GET.get("page")
-    )
-
-    # =================================
-    # PRODUCT IMAGE URL
-    # =================================
-
-    media_url = settings.MEDIA_URL or "/media/"
+    paginator = Paginator(orders, 6)
+    page_obj = paginator.get_page(request.GET.get("page"))
 
     for order in page_obj.object_list:
 
         items = list(order.items.all())
 
-        # First product
-        order.first_item = (
-            items[0] if items else None
-        )
-
-        # Total products in this order
+        order.first_item = items[0] if items else None
         order.item_count = len(items)
+        order.additional_item_count = max(len(items) - 1, 0)
 
-        # Additional products
-        order.additional_item_count = max(
-            len(items) - 1,
-            0
+        order.first_item_image_url = (
+            get_item_image_url(order.first_item)
+            if order.first_item else ""
         )
-
-        order.first_item_image_url = ""
-
-        if (
-            order.first_item
-            and order.first_item.product_image
-        ):
-
-            image_value = (
-                order.first_item.product_image.strip()
-            )
-
-            # External image URL
-            if image_value.startswith(
-                ("http://", "https://", "//")
-            ):
-
-                order.first_item_image_url = image_value
-
-            # Image path already contains MEDIA_URL
-            elif image_value.startswith(media_url):
-
-                order.first_item_image_url = image_value
-
-            # Relative media image path
-            else:
-
-                order.first_item_image_url = (
-                    f"{media_url.rstrip('/')}/"
-                    f"{image_value.lstrip('/')}"
-                )
-
-    # =================================
-    # PAGINATION LINKS
-    # =================================
 
     pagination_links = []
 
     for page_number in paginator.page_range:
-
         query_params = request.GET.copy()
-
         query_params["page"] = page_number
 
         pagination_links.append({
@@ -329,71 +484,32 @@ def admin_order_list(request):
             "url": query_params.urlencode(),
         })
 
-    # =================================
-    # PREVIOUS / NEXT PAGE URLS
-    # =================================
-
     previous_page_url = ""
-
     next_page_url = ""
 
     if page_obj.has_previous():
-
         query_params = request.GET.copy()
-
-        query_params["page"] = (
-            page_obj.previous_page_number()
-        )
-
-        previous_page_url = (
-            query_params.urlencode()
-        )
+        query_params["page"] = page_obj.previous_page_number()
+        previous_page_url = query_params.urlencode()
 
     if page_obj.has_next():
-
         query_params = request.GET.copy()
-
-        query_params["page"] = (
-            page_obj.next_page_number()
-        )
-
-        next_page_url = (
-            query_params.urlencode()
-        )
-
-    # =================================
-    # CONTEXT
-    # =================================
+        query_params["page"] = page_obj.next_page_number()
+        next_page_url = query_params.urlencode()
 
     context = {
         "orders": page_obj.object_list,
-
         "page_obj": page_obj,
-
         "search_query": search_query,
-
         "sort_by": sort_by,
-
         "delivery_status": delivery_status,
-
         "payment_status": payment_status,
-
-        "delivery_status_choices": (
-            delivery_status_choices
-        ),
-
-        "payment_status_choices": (
-            payment_status_choices
-        ),
-
+        "delivery_status_choices": delivery_status_choices,
+        "payment_status_choices": payment_status_choices,
         "total_orders": total_orders,
-
         "all_orders_count": all_orders_count,
-
         "pagination_links": pagination_links,
-
         "previous_page_url": previous_page_url,
-
         "next_page_url": next_page_url,
     }
 
@@ -404,105 +520,9 @@ def admin_order_list(request):
     )
 
 
-# =========================================
-# RESTOCK ORDER ITEMS
-# =========================================
-
-def restock_order_items(
-    order,
-    customer_request,
-    admin_user,
-    transaction_type,
-):
-    """
-    Restore stock for an approved cancellation or return.
-
-    Prevents the same customer request from restoring
-    stock more than once.
-    """
-
-    # Safety check: do not process the same request twice.
-    already_processed = InventoryTransaction.objects.filter(
-        order_request=customer_request,
-        transaction_type=transaction_type,
-    ).exists()
-
-    if already_processed:
-        return False
-
-    order_items = list(
-        order.items.all().order_by("product_id")
-    )
-
-    product_ids = {
-        item.product_id
-        for item in order_items
-        if item.product_id
-    }
-
-    # Lock products before updating stock.
-    locked_products = {
-        product.pk: product
-        for product in (
-            Product.objects
-            .select_for_update()
-            .filter(pk__in=product_ids)
-            .order_by("pk")
-        )
-    }
-
-    for item in order_items:
-
-        product = locked_products.get(
-            item.product_id
-        )
-
-        if not product:
-            continue
-
-        quantity = item.quantity
-
-        stock_before = product.stock
-        stock_after = stock_before + quantity
-
-        # Restore stock.
-        product.stock = stock_after
-
-        product.save(
-            update_fields=[
-                "stock",
-                "updated_at",
-            ]
-        )
-
-        # Record the restoration.
-        InventoryTransaction.objects.create(
-            product=product,
-            order=order,
-            order_item=item,
-            order_request=customer_request,
-
-            transaction_type=transaction_type,
-
-            quantity=quantity,
-
-            stock_before=stock_before,
-            stock_after=stock_after,
-
-            note=(
-                f"Stock restored for order "
-                f"{order.order_id}"
-            ),
-
-            created_by=admin_user,
-        )
-
-    return True
-
-
-# =========================================
+# =========================================================
 # ADMIN ORDER DETAIL
-# =========================================
+# =========================================================
 
 @admin_required
 def admin_order_detail(request, order_id):
@@ -516,91 +536,195 @@ def admin_order_detail(request, order_id):
 
     if request.method == "POST":
 
-        # =================================
-        # COMPLETE RETURN WALLET REFUND
-        # =================================
+        action = request.POST.get("action", "")
 
-        if request.POST.get("action") == "complete_refund":
+        # UPDATE INDIVIDUAL ITEM STATUS AND TRACKING
 
-            request_id = request.POST.get("request_id")
+        if action == "update_item_status":
 
-            if not request_id:
+            item_id = request.POST.get("item_id")
+            new_status = request.POST.get("status", "").strip()
+
+            valid_statuses = dict(OrderItem.ItemStatus.choices)
+
+            if not item_id or new_status not in valid_statuses:
                 messages.error(
                     request,
-                    "Invalid return request."
+                    "Please select a valid product and delivery status."
                 )
-
                 return redirect(
                     "orders:admin_order_detail",
                     order_id=order.order_id
                 )
 
-            with transaction.atomic():
+            try:
+                estimated_date = request.POST.get(
+                    "estimated_delivery_date", ""
+                ).strip()
 
-                locked_order = get_object_or_404(
-                    Order.objects.select_for_update(),
-                    order_id=order_id
+                with transaction.atomic():
+
+                    locked_order = get_object_or_404(
+                        Order.objects.select_for_update(),
+                        order_id=order_id
+                    )
+
+                    item = get_object_or_404(
+                        OrderItem.objects.select_for_update(),
+                        pk=item_id,
+                        order=locked_order
+                    )
+
+                    if item.remaining_quantity <= 0:
+                        raise ValidationError(
+                            "This product has no remaining units to deliver."
+                        )
+
+                    if item.status in [
+                        OrderItem.ItemStatus.CANCELLED,
+                        OrderItem.ItemStatus.RETURNED,
+                    ]:
+                        raise ValidationError(
+                            "A cancelled or returned product cannot be shipped."
+                        )
+
+                    progression = [
+                        OrderItem.ItemStatus.PENDING,
+                        OrderItem.ItemStatus.CONFIRMED,
+                        OrderItem.ItemStatus.PROCESSING,
+                        OrderItem.ItemStatus.SHIPPED,
+                        OrderItem.ItemStatus.OUT_FOR_DELIVERY,
+                        OrderItem.ItemStatus.DELIVERED,
+                    ]
+
+                    if new_status not in progression:
+                        raise ValidationError(
+                            "Cancellation and return statuses must be "
+                            "managed through their respective request workflows."
+                        )
+
+                    if (
+                        item.status in progression
+                        and progression.index(new_status)
+                        < progression.index(item.status)
+                    ):
+                        raise ValidationError(
+                            "The product delivery status cannot move backwards."
+                        )
+
+                    item.status = new_status
+
+                    item.tracking_number = request.POST.get(
+                        "tracking_number", ""
+                    ).strip()
+
+                    item.shipping_carrier = request.POST.get(
+                        "shipping_carrier", ""
+                    ).strip()
+
+                    if estimated_date:
+                        from datetime import date
+                        item.estimated_delivery_date = date.fromisoformat(
+                            estimated_date
+                        )
+                    else:
+                        item.estimated_delivery_date = None
+
+                    now = timezone.now()
+
+                    if (
+                        new_status == OrderItem.ItemStatus.SHIPPED
+                        and not item.shipped_at
+                    ):
+                        item.shipped_at = now
+
+                    if (
+                        new_status == OrderItem.ItemStatus.DELIVERED
+                        and not item.delivered_at
+                    ):
+                        item.delivered_at = now
+
+                    item.save(
+                        update_fields=[
+                            "status",
+                            "tracking_number",
+                            "shipping_carrier",
+                            "estimated_delivery_date",
+                            "shipped_at",
+                            "delivered_at",
+                        ]
+                    )
+
+                    update_order_terminal_status(locked_order)
+
+                messages.success(
+                    request,
+                    (
+                        f"{item.product_name} delivery status updated to "
+                        f"{valid_statuses[new_status]}."
+                    )
                 )
 
-                get_object_or_404(
-                    OrderRequest.objects.select_for_update(),
-                    id=request_id,
-                    order=locked_order,
-                    request_type=OrderRequest.RequestType.RETURN,
-                    status=OrderRequest.RequestStatus.APPROVED
-                )
-
-                if locked_order.payment_status == (
-                    Order.PaymentStatus.REFUNDED
-                ):
-
-                    messages.info(
-                        request,
-                        "This refund has already been completed."
-                    )
-
-                elif locked_order.payment_status != (
-                    Order.PaymentStatus.REFUND_PENDING
-                ):
-
-                    messages.error(
-                        request,
-                        "This order does not have a pending refund."
-                    )
-
-                elif locked_order.status != (
-                    Order.OrderStatus.RETURNED
-                ):
-
-                    messages.error(
-                        request,
-                        "The order must be marked as returned "
-                        "before completing the refund."
-                    )
-
-                else:
-
-                    # Credit the full refund to the customer's wallet.
-                    refund_order_to_wallet(
-                        order=locked_order,
-                        refund_type="RETURN"
-                    )
-
-                    messages.success(
-                        request,
-                        "Refund completed successfully. "
-                        "The amount has been credited to the customer's wallet."
-                    )
+            except (ValidationError, ValueError) as error:
+                messages.error(request, str(error))
 
             return redirect(
                 "orders:admin_order_detail",
                 order_id=order.order_id
             )
 
-        # =================================
-        # REVIEW CUSTOMER RETURN REQUEST
-        # ONLY RETURNS REQUIRE ADMIN APPROVAL
-        # =================================
+        # COMPLETE INDIVIDUAL WALLET REFUND
+
+        if action == "complete_refund":
+
+            request_id = request.POST.get("request_id")
+
+            if not request_id:
+                messages.error(request, "Invalid return request.")
+                return redirect(
+                    "orders:admin_order_detail",
+                    order_id=order.order_id
+                )
+
+            try:
+                with transaction.atomic():
+
+                    customer_request = get_object_or_404(
+                        OrderRequest.objects
+                        .select_for_update()
+                        .select_related("order", "order_item"),
+                        pk=request_id,
+                        order=order,
+                        request_type=OrderRequest.RequestType.RETURN,
+                        status=OrderRequest.RequestStatus.APPROVED,
+                    )
+
+                    if customer_request.refunded_at:
+                        messages.info(
+                            request,
+                            "This item refund has already been completed."
+                        )
+                    else:
+                        refund_request_to_wallet(customer_request)
+
+                        messages.success(
+                            request,
+                            (
+                                f"₹{customer_request.refund_amount:.2f} "
+                                "has been credited to the customer's "
+                                "Shristi Wallet."
+                            )
+                        )
+
+            except ValidationError as error:
+                messages.error(request, str(error))
+
+            return redirect(
+                "orders:admin_order_detail",
+                order_id=order.order_id
+            )
+
+        # APPROVE OR REJECT INDIVIDUAL RETURN REQUEST
 
         request_id = request.POST.get("request_id")
         decision = request.POST.get("decision")
@@ -611,124 +735,154 @@ def admin_order_detail(request, order_id):
                 not request_id
                 or decision not in ["approve", "reject"]
             ):
-
-                messages.error(
-                    request,
-                    "Invalid return request."
-                )
-
+                messages.error(request, "Invalid return request.")
                 return redirect(
                     "orders:admin_order_detail",
                     order_id=order.order_id
                 )
 
             admin_note = request.POST.get(
-                "admin_note",
-                ""
+                "admin_note", ""
             ).strip()
 
-            with transaction.atomic():
+            try:
+                with transaction.atomic():
 
-                locked_order = get_object_or_404(
-                    Order.objects.select_for_update(),
-                    order_id=order_id
-                )
+                    locked_order = get_object_or_404(
+                        Order.objects.select_for_update(),
+                        order_id=order_id
+                    )
 
-                # Only pending RETURN requests can be reviewed.
-                customer_request = get_object_or_404(
-                    OrderRequest.objects.select_for_update(),
-                    id=request_id,
-                    order=locked_order,
-                    request_type=OrderRequest.RequestType.RETURN,
-                    status=OrderRequest.RequestStatus.PENDING
-                )
-
-                if decision == "approve":
-
-                    # Only delivered orders can be returned.
-                    if locked_order.status != (
-                        Order.OrderStatus.DELIVERED
-                    ):
-
-                        messages.error(
-                            request,
-                            "Only delivered orders can be returned."
-                        )
-
-                        return redirect(
-                            "orders:admin_order_detail",
-                            order_id=locked_order.order_id
-                        )
-
-                    # Only paid orders are eligible for a return refund.
-                    if locked_order.payment_status != (
-                        Order.PaymentStatus.PAID
-                    ):
-
-                        messages.error(
-                            request,
-                            "The order must be marked as Paid "
-                            "before approving a return."
-                        )
-
-                        return redirect(
-                            "orders:admin_order_detail",
-                            order_id=locked_order.order_id
-                        )
-
-                    # Restore returned product stock.
-                    restock_order_items(
+                    customer_request = get_object_or_404(
+                        OrderRequest.objects
+                        .select_for_update()
+                        .select_related("order_item"),
+                        pk=request_id,
                         order=locked_order,
-                        customer_request=customer_request,
-                        admin_user=request.user,
-                        transaction_type=(
-                            InventoryTransaction.TransactionType
-                            .RETURN_RESTOCK
-                        ),
+                        request_type=OrderRequest.RequestType.RETURN,
+                        status=OrderRequest.RequestStatus.PENDING,
                     )
 
-                    # Mark the order as returned.
-                    locked_order.status = (
-                        Order.OrderStatus.RETURNED
-                    )
+                    order_item = customer_request.order_item
 
-                    locked_order.payment_status = (
-                        Order.PaymentStatus.REFUND_PENDING
-                    )
+                    if not order_item:
+                        raise ValidationError(
+                            "The product associated with this request "
+                            "could not be found."
+                        )
 
-                    locked_order.save(
-                        update_fields=[
-                            "status",
-                            "payment_status",
-                            "updated_at",
-                        ]
-                    )
+                    if decision == "approve":
 
-                # Save the admin's decision.
-                customer_request.status = (
-                    OrderRequest.RequestStatus.APPROVED
-                    if decision == "approve"
-                    else OrderRequest.RequestStatus.REJECTED
-                )
+                        if order_item.status != (
+                            OrderItem.ItemStatus.DELIVERED
+                        ):
+                            raise ValidationError(
+                                "Only delivered products can be returned."
+                            )
 
-                customer_request.admin_note = admin_note
-                customer_request.reviewed_by = request.user
-                customer_request.reviewed_at = timezone.now()
+                        if locked_order.payment_status != (
+                            Order.PaymentStatus.PAID
+                        ):
+                            raise ValidationError(
+                                "The order must be marked as Paid "
+                                "before approving a return."
+                            )
 
-                customer_request.save(
-                    update_fields=[
-                        "status",
-                        "admin_note",
-                        "reviewed_by",
-                        "reviewed_at",
-                    ]
+                        available_for_this_request = (
+                            get_item_available_quantity(order_item)
+                            + customer_request.quantity
+                        )
+
+                        if (
+                            customer_request.quantity
+                            > available_for_this_request
+                        ):
+                            raise ValidationError(
+                                "The requested quantity is no longer available."
+                            )
+
+                        customer_request.refund_amount = (
+                            calculate_item_refund(
+                                locked_order,
+                                order_item,
+                                customer_request.quantity,
+                            )
+                        )
+
+                        order_item.returned_quantity += (
+                            customer_request.quantity
+                        )
+
+                        customer_request.status = (
+                            OrderRequest.RequestStatus.APPROVED
+                        )
+
+                        customer_request.admin_note = admin_note
+                        customer_request.reviewed_by = request.user
+                        customer_request.reviewed_at = timezone.now()
+
+                        customer_request.save(
+                            update_fields=[
+                                "status",
+                                "refund_amount",
+                                "admin_note",
+                                "reviewed_by",
+                                "reviewed_at",
+                            ]
+                        )
+
+                        update_item_terminal_status(order_item)
+
+                        order_item.save(
+                            update_fields=[
+                                "returned_quantity",
+                                "status",
+                            ]
+                        )
+
+                        restock_order_item(
+                            order=locked_order,
+                            customer_request=customer_request,
+                            admin_user=request.user,
+                            transaction_type=(
+                                InventoryTransaction.TransactionType
+                                .RETURN_RESTOCK
+                            ),
+                        )
+
+                        update_order_terminal_status(locked_order)
+
+                    else:
+
+                        customer_request.status = (
+                            OrderRequest.RequestStatus.REJECTED
+                        )
+
+                        customer_request.admin_note = admin_note
+                        customer_request.reviewed_by = request.user
+                        customer_request.reviewed_at = timezone.now()
+
+                        customer_request.save(
+                            update_fields=[
+                                "status",
+                                "admin_note",
+                                "reviewed_by",
+                                "reviewed_at",
+                            ]
+                        )
+
+            except ValidationError as error:
+                messages.error(request, str(error))
+                return redirect(
+                    "orders:admin_order_detail",
+                    order_id=order.order_id
                 )
 
             messages.success(
                 request,
                 (
-                    "Return request approved. "
-                    "Complete the wallet refund when ready."
+                    "Return request approved. Complete the "
+                    "item-specific wallet refund when ready."
                     if decision == "approve"
                     else "Return request rejected."
                 )
@@ -739,15 +893,12 @@ def admin_order_detail(request, order_id):
                 order_id=order.order_id
             )
 
-        # =================================
         # PAYMENT STATUS UPDATE
-        # =================================
 
         if "payment_status" in request.POST:
 
             new_payment_status = request.POST.get(
-                "payment_status",
-                ""
+                "payment_status", ""
             )
 
             payment_status_choices = dict(
@@ -755,44 +906,29 @@ def admin_order_detail(request, order_id):
             )
 
             if new_payment_status not in payment_status_choices:
-
                 messages.error(
                     request,
                     "Please select a valid payment status."
                 )
 
             elif order.payment_status == new_payment_status:
-
                 messages.info(
                     request,
                     "The payment status is already set to this value."
                 )
 
             elif new_payment_status == Order.PaymentStatus.REFUNDED:
-
                 messages.error(
                     request,
-                    "Please use the Complete Wallet Refund action "
-                    "to credit the customer's wallet."
+                    "Use the individual Complete Wallet Refund "
+                    "action to credit a customer's wallet."
                 )
 
             else:
-
                 order.payment_status = new_payment_status
-
                 order.save(
-                    update_fields=[
-                        "payment_status",
-                        "updated_at",
-                    ]
+                    update_fields=["payment_status", "updated_at"]
                 )
-
-                # =================================
-                # REFERRAL REWARD TRIGGER
-                # =================================
-                # If the order was already delivered and
-                # its payment is now marked as paid,
-                # process the referral reward.
 
                 reward_referral_for_delivered_order(order)
 
@@ -807,131 +943,115 @@ def admin_order_detail(request, order_id):
                 order_id=order.order_id
             )
 
-        # =================================
-        # ORDER STATUS UPDATE
-        # =================================
+        # LEGACY PARENT STATUS UPDATE
 
         new_status = request.POST.get("status", "")
 
-        status_choices = dict(
-            Order._meta.get_field("status").choices
-        )
+        status_choices = dict(Order.OrderStatus.choices)
 
         if new_status not in status_choices:
-
             messages.error(
                 request,
                 "Please select a valid order status."
             )
 
-        elif order.status == new_status:
+        else:
 
-            if (
-                new_status == Order.OrderStatus.DELIVERED
-                and order.payment_method
-                == Order.PaymentMethod.CASH_ON_DELIVERY
-                and order.payment_status
-                == Order.PaymentStatus.PENDING
-            ):
+            item_status_map = {
+                Order.OrderStatus.PENDING:
+                    OrderItem.ItemStatus.PENDING,
+                Order.OrderStatus.CONFIRMED:
+                    OrderItem.ItemStatus.CONFIRMED,
+                Order.OrderStatus.PROCESSING:
+                    OrderItem.ItemStatus.PROCESSING,
+                Order.OrderStatus.SHIPPED:
+                    OrderItem.ItemStatus.SHIPPED,
+                Order.OrderStatus.OUT_FOR_DELIVERY:
+                    OrderItem.ItemStatus.OUT_FOR_DELIVERY,
+                Order.OrderStatus.DELIVERED:
+                    OrderItem.ItemStatus.DELIVERED,
+            }
 
-                order.payment_status = Order.PaymentStatus.PAID
+            if new_status in item_status_map:
 
-                order.save(
-                    update_fields=[
-                        "payment_status",
-                        "updated_at",
-                    ]
-                )
+                with transaction.atomic():
+
+                    locked_order = get_object_or_404(
+                        Order.objects.select_for_update(),
+                        order_id=order_id
+                    )
+
+                    for item in locked_order.items.select_for_update():
+
+                        if item.remaining_quantity <= 0:
+                            continue
+
+                        item.status = item_status_map[new_status]
+
+                        if (
+                            new_status == Order.OrderStatus.SHIPPED
+                            and not item.shipped_at
+                        ):
+                            item.shipped_at = timezone.now()
+
+                        if (
+                            new_status == Order.OrderStatus.DELIVERED
+                            and not item.delivered_at
+                        ):
+                            item.delivered_at = timezone.now()
+
+                        item.save(
+                            update_fields=[
+                                "status",
+                                "shipped_at",
+                                "delivered_at",
+                            ]
+                        )
+
+                    update_order_terminal_status(locked_order)
 
                 messages.success(
                     request,
-                    "Order is already delivered. "
-                    "Payment status updated to Paid."
+                    (
+                        "All active product statuses updated to "
+                        f"{status_choices[new_status]}."
+                    )
                 )
 
             else:
-
-                messages.info(
+                messages.error(
                     request,
-                    "The order already has this status."
+                    "Use individual product actions to cancel or return items."
                 )
-
-        else:
-
-            order.status = new_status
-
-            update_fields = [
-                "status",
-                "updated_at",
-            ]
-
-            if (
-                new_status == Order.OrderStatus.DELIVERED
-                and order.payment_method
-                == Order.PaymentMethod.CASH_ON_DELIVERY
-                and order.payment_status
-                == Order.PaymentStatus.PENDING
-            ):
-
-                order.payment_status = Order.PaymentStatus.PAID
-                update_fields.append("payment_status")
-
-            order.save(update_fields=update_fields)
-
-            messages.success(
-                request,
-                f"Order status updated to {status_choices[new_status]}."
-            )
-
-        # =================================
-        # REFERRAL REWARD TRIGGER
-        # =================================
-        # This handles orders that become delivered
-        # and are already paid, including COD orders.
-        #
-        # The reward function checks both conditions
-        # before crediting either customer's wallet.
-
-        reward_referral_for_delivered_order(order)
 
         return redirect(
             "orders:admin_order_detail",
             order_id=order.order_id
         )
 
-    # =================================
-    # GET REQUEST
-    # =================================
+    items = order.items.all()
+
+    for item in items:
+        item.product_image_url = get_item_image_url(item)
 
     context = {
         "order": order,
-
-        "status_choices": (
-            Order._meta.get_field("status").choices
-        ),
-
-        "payment_status_choices": (
-            Order.PaymentStatus.choices
-        ),
-
-        "customer_requests": (
-            order.customer_requests.all()
-        ),
-
-        # Only pending RETURN requests need admin attention.
+        "items": items,
+        "status_choices": Order.OrderStatus.choices,
+        "item_status_choices": OrderItem.ItemStatus.choices,
+        "payment_status_choices": Order.PaymentStatus.choices,
+        "customer_requests": order.customer_requests.all(),
         "pending_requests": (
             order.customer_requests.filter(
                 request_type=OrderRequest.RequestType.RETURN,
-                status=OrderRequest.RequestStatus.PENDING
-            )
+                status=OrderRequest.RequestStatus.PENDING,
+            ).select_related("order_item")
         ),
-
-        # Approved return requests awaiting/completing refunds.
         "approved_return_requests": (
             order.customer_requests.filter(
                 request_type=OrderRequest.RequestType.RETURN,
-                status=OrderRequest.RequestStatus.APPROVED
-            )
+                status=OrderRequest.RequestStatus.APPROVED,
+            ).select_related("order_item")
         ),
     }
 
@@ -942,229 +1062,128 @@ def admin_order_detail(request, order_id):
     )
 
 
-# =========================================
-# CUSTOMER MY ORDERS
-# =========================================
+# =========================================================
+# CUSTOMER MY ORDERS - INDIVIDUAL PRODUCT ENTRIES
+# =========================================================
 
 @login_required(login_url="accounts:customer_login")
 def customer_order_list(request):
 
-    # =========================================
-    # GET SEARCH AND FILTER VALUES
-    # =========================================
-
     search_query = request.GET.get("q", "").strip()
-
     sort_by = request.GET.get("sort", "latest")
 
     delivery_status = request.GET.get(
-        "delivery_status",
-        ""
+        "delivery_status", ""
     ).strip()
 
     payment_status = request.GET.get(
-        "payment_status",
-        ""
+        "payment_status", ""
     ).strip()
 
-    # =========================================
-    # GET STATUS CHOICES FROM ORDER MODEL
-    # =========================================
+    delivery_status_choices = OrderItem._meta.get_field(
+        "status"
+    ).choices
 
-    status_field = Order._meta.get_field("status")
-
-    payment_status_field = Order._meta.get_field(
+    payment_status_choices = Order._meta.get_field(
         "payment_status"
-    )
-
-    delivery_status_choices = status_field.choices
-
-    payment_status_choices = payment_status_field.choices
+    ).choices
 
     valid_delivery_statuses = {
-        value
-        for value, label in delivery_status_choices
+        value for value, label in delivery_status_choices
     }
 
     valid_payment_statuses = {
-        value
-        for value, label in payment_status_choices
+        value for value, label in payment_status_choices
     }
 
-    # =========================================
-    # BASE ORDER QUERYSET
-    # =========================================
-
-    orders = (
-        Order.objects
-        .filter(user=request.user)
-        .prefetch_related("items")
+    # Each OrderItem is one independent row.
+    order_items = (
+        OrderItem.objects
+        .filter(order__user=request.user)
+        .select_related("order", "product")
+        .annotate(
+            item_total=ExpressionWrapper(
+                F("selling_price") * F("quantity"),
+                output_field=DecimalField(
+                    max_digits=12,
+                    decimal_places=2,
+                ),
+            )
+        )
     )
 
-    # =========================================
-    # SEARCH BY ORDER ID OR PRODUCT NAME
-    # =========================================
-
     if search_query:
-
-        orders = orders.filter(
-            Q(order_id__icontains=search_query)
-            | Q(items__product_name__icontains=search_query)
-        ).distinct()
-
-    # =========================================
-    # FILTER BY DELIVERY / ORDER STATUS
-    # =========================================
+        order_items = order_items.filter(
+            Q(order__order_id__icontains=search_query)
+            | Q(product_name__icontains=search_query)
+        )
 
     if delivery_status in valid_delivery_statuses:
-
-        orders = orders.filter(
+        order_items = order_items.filter(
             status=delivery_status
         )
-
     else:
-
         delivery_status = ""
 
-    # =========================================
-    # FILTER BY PAYMENT STATUS
-    # =========================================
-
     if payment_status in valid_payment_statuses:
-
-        orders = orders.filter(
-            payment_status=payment_status
+        order_items = order_items.filter(
+            order__payment_status=payment_status
         )
-
     else:
-
         payment_status = ""
 
-    # =========================================
-    # SORT ORDERS
-    # =========================================
-
     sort_options = {
-        "latest": "-order_date",
-        "oldest": "order_date",
-        "total_high": "-grand_total",
-        "total_low": "grand_total",
+        "latest": "-order__order_date",
+        "oldest": "order__order_date",
+        "total_high": "-item_total",
+        "total_low": "item_total",
     }
 
     if sort_by not in sort_options:
-
         sort_by = "latest"
 
-    orders = orders.order_by(
+    order_items = order_items.order_by(
         sort_options[sort_by],
-        "-order_date"
+        "-order__order_date",
+        "-pk",
     )
 
-    # =========================================
-    # TOTAL FILTERED ORDER COUNT
-    # =========================================
+    total_items = order_items.count()
 
-    total_orders = orders.count()
+    paginator = Paginator(order_items, 6)
+    page_obj = paginator.get_page(request.GET.get("page"))
 
-    # =========================================
-    # PAGINATION
-    # 6 ORDERS PER PAGE
-    # =========================================
+    for order_item in page_obj.object_list:
 
-    paginator = Paginator(orders, 6)
-
-    page_obj = paginator.get_page(
-        request.GET.get("page")
-    )
-
-    # =========================================
-    # PRODUCT IMAGE URL
-    # =========================================
-
-    media_url = settings.MEDIA_URL or "/media/"
-
-    for order in page_obj.object_list:
-
-        items = list(order.items.all())
-
-        # First product in this order
-        order.first_item = (
-            items[0] if items else None
+        order_item.product_image_url = get_item_image_url(
+            order_item
         )
 
-        # Number of products in this order
-        order.item_count = len(items)
-
-        # Additional products after the first one
-        order.additional_item_count = max(
-            len(items) - 1,
-            0
+        order_item.available_quantity = (
+            get_item_available_quantity(order_item)
         )
-
-        order.first_item_image_url = ""
-
-        if (
-            order.first_item
-            and order.first_item.product_image
-        ):
-
-            image_value = (
-                order.first_item.product_image.strip()
-            )
-
-            # External image URL
-            if image_value.startswith(
-                ("http://", "https://", "//")
-            ):
-                order.first_item_image_url = image_value
-
-            # Image path already contains MEDIA_URL
-            elif image_value.startswith(media_url):
-                order.first_item_image_url = image_value
-
-            # Relative media path
-            else:
-                order.first_item_image_url = (
-                    f"{media_url.rstrip('/')}/"
-                    f"{image_value.lstrip('/')}"
-                )
-
-    # =========================================
-    # RENDER CUSTOMER ORDER LIST
-    # =========================================
 
     return render(
         request,
         "orders/my_orders.html",
         {
             "orders": page_obj.object_list,
-
             "page_obj": page_obj,
-
             "search_query": search_query,
-
             "sort_by": sort_by,
-
             "delivery_status": delivery_status,
-
             "payment_status": payment_status,
-
-            "delivery_status_choices": (
-                delivery_status_choices
-            ),
-
-            "payment_status_choices": (
-                payment_status_choices
-            ),
-
-            "total_orders": total_orders,
+            "delivery_status_choices": delivery_status_choices,
+            "payment_status_choices": payment_status_choices,
+            "total_items": total_items,
+            "total_orders": total_items,
         }
     )
 
 
-# =========================================
-# CUSTOMER ORDER DETAILS
-# =========================================
+# =========================================================
+# CUSTOMER PARENT ORDER DETAILS
+# =========================================================
 
 @login_required(login_url="accounts:customer_login")
 def customer_order_detail(request, order_id):
@@ -1176,149 +1195,33 @@ def customer_order_detail(request, order_id):
         order_id=order_id
     )
 
-    # =================================
-    # PRODUCT IMAGE URLS
-    # =================================
+    items = order.items.all()
 
-    media_url = settings.MEDIA_URL or "/media/"
+    for item in items:
+        item.product_image_url = get_item_image_url(item)
+        item.available_quantity = get_item_available_quantity(item)
 
-    for item in order.items.all():
-
-        item.product_image_url = ""
-
-        if item.product_image:
-
-            image_value = item.product_image.strip()
-
-            if image_value.startswith(
-                ("http://", "https://", "//")
-            ):
-                item.product_image_url = image_value
-
-            elif image_value.startswith(media_url):
-                item.product_image_url = image_value
-
-            else:
-                item.product_image_url = (
-                    f"{media_url.rstrip('/')}/"
-                    f"{image_value.lstrip('/')}"
-                )
-
-    # =================================
-    # TRACKING STEPS
-    # =================================
-
-    tracking_steps = [
-        {
-            "status": "pending",
-            "label": "Order Placed",
-            "icon": "fa-bag-shopping",
-        },
-        {
-            "status": "confirmed",
-            "label": "Confirmed",
-            "icon": "fa-box-open",
-        },
-        {
-            "status": "processing",
-            "label": "Processing",
-            "icon": "fa-box",
-        },
-        {
-            "status": "shipped",
-            "label": "Shipped",
-            "icon": "fa-truck",
-        },
-        {
-            "status": "out_for_delivery",
-            "label": "Out for Delivery",
-            "icon": "fa-truck-fast",
-        },
-        {
-            "status": "delivered",
-            "label": "Delivered",
-            "icon": "fa-house-circle-check",
-        },
-    ]
-
-    tracking_index = -1
-
-    for index, step in enumerate(tracking_steps):
-
-        if order.status == step["status"]:
-            tracking_index = index
-            break
-
-    # =================================
-    # PENDING CANCELLATION REQUEST
-    # =================================
-
-    pending_cancel_request = (
-        order.customer_requests.filter(
-            request_type=OrderRequest.RequestType.CANCEL,
+        item.pending_item_requests = item.requests.filter(
             status=OrderRequest.RequestStatus.PENDING
-        ).first()
-    )
-
-    # =================================
-    # LATEST RETURN REQUEST
-    # =================================
-
-    latest_return_request = (
-        order.customer_requests.filter(
-            request_type=OrderRequest.RequestType.RETURN
         )
-        .order_by("-created_at")
-        .first()
-    )
-
-    pending_return_request = None
-    approved_return_request = None
-
-    if latest_return_request:
-
-        if latest_return_request.status == (
-            OrderRequest.RequestStatus.PENDING
-        ):
-            pending_return_request = latest_return_request
-
-        elif latest_return_request.status == (
-            OrderRequest.RequestStatus.APPROVED
-        ):
-            approved_return_request = latest_return_request
-
-    # =================================
-    # RENDER CUSTOMER ORDER DETAILS
-    # =================================
 
     return render(
         request,
         "orders/customer_order_detail.html",
         {
             "order": order,
-            "tracking_steps": tracking_steps,
-            "tracking_index": tracking_index,
+            "items": items,
             "customer_requests": order.customer_requests.all(),
-
-            "pending_cancel_request": pending_cancel_request,
-
-            "pending_return_request": pending_return_request,
-
-            "approved_return_request": approved_return_request,
         }
     )
 
 
-# =========================================
-# CUSTOMER CANCEL / RETURN REQUEST
-# =========================================
+# =========================================================
+# CUSTOMER INDIVIDUAL PRODUCT DETAILS AND TRACKING
+# =========================================================
 
 @login_required(login_url="accounts:customer_login")
-def customer_order_request(request, order_id, request_type):
-
-    # =========================================
-    # GET CUSTOMER ORDER
-    # =========================================
+def customer_order_item_detail(request, order_id, item_id):
 
     order = get_object_or_404(
         Order,
@@ -1326,401 +1229,442 @@ def customer_order_request(request, order_id, request_type):
         user=request.user
     )
 
-    # =========================================
-    # VALIDATE REQUEST TYPE
-    # =========================================
+    item = get_object_or_404(
+        OrderItem.objects.select_related("order", "product"),
+        pk=item_id,
+        order=order
+    )
+
+    item.product_image_url = get_item_image_url(item)
+    item.available_quantity = get_item_available_quantity(item)
+
+    tracking_steps = get_tracking_steps()
+
+    tracking_index = -1
+
+    for index, step in enumerate(tracking_steps):
+        if item.status == step["status"]:
+            tracking_index = index
+            break
+
+    pending_cancel_request = item.requests.filter(
+        request_type=OrderRequest.RequestType.CANCEL,
+        status=OrderRequest.RequestStatus.PENDING,
+    ).first()
+
+    pending_return_request = item.requests.filter(
+        request_type=OrderRequest.RequestType.RETURN,
+        status=OrderRequest.RequestStatus.PENDING,
+    ).first()
+
+    latest_return_request = item.requests.filter(
+        request_type=OrderRequest.RequestType.RETURN
+    ).order_by("-created_at").first()
+
+    return render(
+        request,
+        "orders/customer_order_item_detail.html",
+        {
+            "order": order,
+            "item": item,
+            "tracking_steps": tracking_steps,
+            "tracking_index": tracking_index,
+            "pending_cancel_request": pending_cancel_request,
+            "pending_return_request": pending_return_request,
+            "latest_return_request": latest_return_request,
+            "customer_requests": item.requests.all(),
+        }
+    )
+
+
+# =========================================================
+# CUSTOMER CANCEL / RETURN REQUEST - ITEM SPECIFIC
+# =========================================================
+
+@login_required(login_url="accounts:customer_login")
+def customer_order_request(
+    request,
+    order_id,
+    request_type,
+    item_id=None,
+):
+
+    order = get_object_or_404(
+        Order,
+        order_id=order_id,
+        user=request.user
+    )
 
     if request_type not in ["cancel", "return"]:
+        messages.error(request, "Invalid order request.")
+        return redirect("orders:my_orders")
 
+    # -----------------------------------------------------
+    # REQUIRE AN INDIVIDUAL PRODUCT
+    # -----------------------------------------------------
+
+    # Customer cancellation and return requests must always
+    # identify one specific OrderItem.
+    #
+    # This prevents a request from affecting every product
+    # in the parent order.
+
+    if item_id is None:
         messages.error(
             request,
-            "Invalid order request."
+            "Please select an individual product to cancel or return."
         )
+        return redirect("orders:my_orders")
 
+    # -----------------------------------------------------
+    # GET SELECTED PRODUCT
+    # -----------------------------------------------------
+
+    selected_item = get_object_or_404(
+        OrderItem.objects.select_related("order", "product"),
+        pk=item_id,
+        order=order
+    )
+
+    def item_redirect():
         return redirect(
-            "orders:customer_order_detail",
-            order_id=order.order_id
+            "orders:customer_order_item_detail",
+            order_id=order.order_id,
+            item_id=selected_item.pk
         )
 
-    # =========================================
-    # CHECK ORDER ELIGIBILITY
-    # =========================================
+    # -----------------------------------------------------
+    # ITEM ELIGIBILITY
+    # -----------------------------------------------------
 
-    if request_type == "cancel":
+    def check_item_eligibility(item, current_order=None):
 
-        if order.status not in [
-            Order.OrderStatus.PENDING,
-            Order.OrderStatus.CONFIRMED,
-            Order.OrderStatus.PROCESSING,
-        ]:
+        current_order = current_order or order
 
-            messages.error(
-                request,
-                "This order can no longer be cancelled."
-            )
+        if request_type == "cancel":
 
-            return redirect(
-                "orders:customer_order_detail",
-                order_id=order.order_id
-            )
+            if item.status not in [
+                OrderItem.ItemStatus.PENDING,
+                OrderItem.ItemStatus.CONFIRMED,
+                OrderItem.ItemStatus.PROCESSING,
+            ]:
+                raise ValidationError(
+                    f"{item.product_name} can no longer be cancelled."
+                )
 
-    elif request_type == "return":
+        elif request_type == "return":
 
-        if order.status != Order.OrderStatus.DELIVERED:
+            if item.status != OrderItem.ItemStatus.DELIVERED:
+                raise ValidationError(
+                    f"{item.product_name} must be delivered before return."
+                )
 
-            messages.error(
-                request,
-                "Only delivered orders can be returned."
-            )
+            if current_order.payment_status != Order.PaymentStatus.PAID:
+                raise ValidationError(
+                    "Only paid orders can be returned."
+                )
 
-            return redirect(
-                "orders:customer_order_detail",
-                order_id=order.order_id
-            )
+    try:
+        check_item_eligibility(selected_item)
 
-    # =========================================
-    # PREVENT DUPLICATE PENDING REQUESTS
-    # =========================================
+    except ValidationError as error:
+        messages.error(request, str(error))
+        return item_redirect()
 
-    existing_request = OrderRequest.objects.filter(
-        order=order,
-        request_type=request_type,
-        status=OrderRequest.RequestStatus.PENDING
-    ).exists()
-
-    if existing_request:
-
-        messages.warning(
-            request,
-            "You already have a pending request for this order."
-        )
-
-        return redirect(
-            "orders:customer_order_detail",
-            order_id=order.order_id
-        )
-
-    # =========================================
-    # PROCESS FORM
-    # =========================================
+    # -----------------------------------------------------
+    # FORM PROCESSING
+    # -----------------------------------------------------
 
     if request.method == "POST":
 
         selected_reason = request.POST.get(
-            "reason",
-            ""
+            "reason", ""
         ).strip()
 
         custom_reason = request.POST.get(
-            "custom_reason",
-            ""
+            "custom_reason", ""
         ).strip()
 
-        if selected_reason == "Other":
-            reason = custom_reason
-        else:
-            reason = selected_reason
-
-        # =========================================
-        # VALIDATE REASON
-        # =========================================
+        reason = (
+            custom_reason
+            if selected_reason == "Other"
+            else selected_reason
+        )
 
         if not reason:
-
             messages.error(
                 request,
                 "Please select or enter a reason."
             )
-
-            return render(
-                request,
-                "orders/order_request_form.html",
-                {
-                    "order": order,
-                    "request_type": request_type,
-                }
-            )
+            return redirect(request.path)
 
         if len(reason) > 2000:
-
             messages.error(
                 request,
                 "The reason must be 2000 characters or less."
             )
-
-            return render(
-                request,
-                "orders/order_request_form.html",
-                {
-                    "order": order,
-                    "request_type": request_type,
-                }
-            )
-
-        # =========================================
-        # VALIDATE RETURN IMAGE
-        # =========================================
+            return redirect(request.path)
 
         return_image = None
-        image_error = False
+
+        # -------------------------------------------------
+        # RETURN IMAGE VALIDATION
+        # -------------------------------------------------
 
         if request_type == "return":
 
-            uploaded_image = request.FILES.get(
-                "return_image"
-            )
+            uploaded_image = request.FILES.get("return_image")
 
             if uploaded_image:
 
-                max_image_size = 5 * 1024 * 1024
-
-                if uploaded_image.size > max_image_size:
-
+                if uploaded_image.size > 5 * 1024 * 1024:
                     messages.error(
                         request,
                         "Image size must be 5 MB or less."
                     )
+                    return redirect(request.path)
 
-                    image_error = True
+                image_field = forms.ImageField(required=False)
 
-                else:
-
-                    image_field = forms.ImageField(
-                        required=False
+                try:
+                    cleaned_image = image_field.clean(
+                        uploaded_image
                     )
 
-                    try:
-
-                        cleaned_image = image_field.clean(
-                            uploaded_image
-                        )
-
-                        image_format = (
-                            cleaned_image.image.format
-                        )
-
-                        allowed_formats = [
-                            "JPEG",
-                            "PNG",
-                            "WEBP",
-                        ]
-
-                        if image_format not in allowed_formats:
-
-                            messages.error(
-                                request,
-                                "Please upload a JPG, PNG, or WEBP image."
-                            )
-
-                            image_error = True
-
-                        else:
-
-                            return_image = cleaned_image
-
-                    except ValidationError:
-
+                    if cleaned_image.image.format not in [
+                        "JPEG",
+                        "PNG",
+                        "WEBP",
+                    ]:
                         messages.error(
                             request,
-                            "Please upload a valid image file."
+                            "Please upload a JPG, PNG, or WEBP image."
                         )
+                        return redirect(request.path)
 
-                        image_error = True
+                    return_image = cleaned_image
 
-        if image_error:
-
-            return render(
-                request,
-                "orders/order_request_form.html",
-                {
-                    "order": order,
-                    "request_type": request_type,
-                }
-            )
-
-        # =========================================
-        # CREATE REQUEST AND UPDATE ORDER
-        # =========================================
-
-        with transaction.atomic():
-
-            locked_order = get_object_or_404(
-                Order.objects.select_for_update(),
-                order_id=order_id,
-                user=request.user
-            )
-
-            # Recheck order status after acquiring the lock.
-            if request_type == "cancel":
-
-                if locked_order.status not in [
-                    Order.OrderStatus.PENDING,
-                    Order.OrderStatus.CONFIRMED,
-                    Order.OrderStatus.PROCESSING,
-                ]:
-
+                except ValidationError:
                     messages.error(
                         request,
-                        "This order can no longer be cancelled."
+                        "Please upload a valid image file."
                     )
+                    return redirect(request.path)
 
-                    return redirect(
-                        "orders:customer_order_detail",
-                        order_id=locked_order.order_id
-                    )
+        # -------------------------------------------------
+        # LOCK ORDER AND PROCESS SELECTED PRODUCT
+        # -------------------------------------------------
 
-            elif request_type == "return":
+        try:
 
-                if locked_order.status != (
-                    Order.OrderStatus.DELIVERED
-                ):
+            with transaction.atomic():
 
-                    messages.error(
-                        request,
-                        "Only delivered orders can be returned."
-                    )
-
-                    return redirect(
-                        "orders:customer_order_detail",
-                        order_id=locked_order.order_id
-                    )
-
-            # Recheck duplicate pending requests.
-            duplicate_request = OrderRequest.objects.filter(
-                order=locked_order,
-                request_type=request_type,
-                status=OrderRequest.RequestStatus.PENDING
-            ).exists()
-
-            if duplicate_request:
-
-                messages.warning(
-                    request,
-                    "You already have a pending request for this order."
+                locked_order = get_object_or_404(
+                    Order.objects.select_for_update(),
+                    order_id=order_id,
+                    user=request.user
                 )
 
-                return redirect(
-                    "orders:customer_order_detail",
-                    order_id=locked_order.order_id
+                item = get_object_or_404(
+                    OrderItem.objects.select_for_update(),
+                    pk=selected_item.pk,
+                    order=locked_order
                 )
 
-            # -------------------------------------
-            # AUTOMATIC CANCELLATION
-            # -------------------------------------
-
-            if request_type == "cancel":
-
-                customer_request = OrderRequest.objects.create(
-                    order=locked_order,
-                    request_type=OrderRequest.RequestType.CANCEL,
-                    reason=reason,
-                    status=OrderRequest.RequestStatus.APPROVED,
-                    reviewed_at=timezone.now(),
+                check_item_eligibility(
+                    item,
+                    current_order=locked_order
                 )
 
-                # Restore product stock.
-                restock_order_items(
-                    order=locked_order,
-                    customer_request=customer_request,
-                    admin_user=request.user,
-                    transaction_type=(
-                        InventoryTransaction.TransactionType
-                        .CANCELLATION_RESTOCK
-                    ),
+                available_quantity = (
+                    get_item_available_quantity(item)
                 )
 
-                # Cancel the order.
-                locked_order.status = (
-                    Order.OrderStatus.CANCELLED
-                )
+                # -----------------------------------------
+                # CANCELLATION QUANTITY
+                # -----------------------------------------
 
-                locked_order.save(
-                    update_fields=[
-                        "status",
-                        "updated_at",
-                    ]
-                )
+                if request_type == "cancel":
 
-                # Refund paid orders to the customer's wallet.
-                if locked_order.payment_status == (
-                    Order.PaymentStatus.PAID
-                ):
+                    # Cancel all remaining eligible units
+                    # belonging to this selected product only.
+                    quantity = available_quantity
 
-                    refund_order_to_wallet(
-                        order=locked_order,
-                        refund_type="CANCEL"
-                    )
-
-                    messages.success(
-                        request,
-                        "Your order has been cancelled successfully. "
-                        "The refund has been credited to your wallet."
-                    )
+                # -----------------------------------------
+                # RETURN QUANTITY
+                # -----------------------------------------
 
                 else:
 
+                    raw_quantity = request.POST.get(
+                        f"quantity_{item.pk}",
+                        "0"
+                    ).strip()
+
+                    try:
+                        quantity = int(raw_quantity or 0)
+
+                    except (TypeError, ValueError):
+                        quantity = -1
+
+                if quantity < 0:
+                    raise ValidationError(
+                        "Please enter a valid product quantity."
+                    )
+
+                if quantity == 0:
+                    raise ValidationError(
+                        "There are no eligible units available for this request."
+                    )
+
+                if quantity > available_quantity:
+                    raise ValidationError(
+                        (
+                            f"Only {available_quantity} unit(s) of "
+                            f"{item.product_name} are available "
+                            "for this request."
+                        )
+                    )
+
+                # -----------------------------------------
+                # CALCULATE ITEM REFUND
+                # -----------------------------------------
+
+                refund_amount = calculate_item_refund(
+                    locked_order,
+                    item,
+                    quantity
+                )
+
+                # -----------------------------------------
+                # CANCELLATION
+                # -----------------------------------------
+
+                if request_type == "cancel":
+
+                    customer_request = OrderRequest.objects.create(
+                        order=locked_order,
+                        order_item=item,
+                        quantity=quantity,
+                        request_type=(
+                            OrderRequest.RequestType.CANCEL
+                        ),
+                        reason=reason,
+                        refund_amount=refund_amount,
+                        status=(
+                            OrderRequest.RequestStatus.APPROVED
+                        ),
+                        reviewed_by=request.user,
+                        reviewed_at=timezone.now(),
+                    )
+
+                    # Update only the selected product.
+                    item.cancelled_quantity += quantity
+
+                    update_item_terminal_status(item)
+
+                    item.save(
+                        update_fields=[
+                            "cancelled_quantity",
+                            "status",
+                        ]
+                    )
+
+                    # Restock only the cancelled product quantity.
+                    restock_order_item(
+                        order=locked_order,
+                        customer_request=customer_request,
+                        admin_user=request.user,
+                        transaction_type=(
+                            InventoryTransaction.TransactionType
+                            .CANCELLATION_RESTOCK
+                        ),
+                    )
+
+                    # Refund eligible paid orders to wallet.
+                    if locked_order.payment_status in [
+                        Order.PaymentStatus.PAID,
+                        Order.PaymentStatus.REFUND_PENDING,
+                    ]:
+
+                        refund_request_to_wallet(
+                            customer_request
+                        )
+
+                    update_order_terminal_status(locked_order)
+
                     messages.success(
                         request,
-                        "Your order has been cancelled successfully."
+                        (
+                            f"{item.product_name} has been cancelled "
+                            "successfully. All remaining eligible units "
+                            "of this product were cancelled. Eligible "
+                            "refunds have been credited to your "
+                            "Shristi Wallet."
+                        )
                     )
 
-            # -------------------------------------
-            # RETURN REQUEST
-            # ADMIN APPROVAL REQUIRED
-            # -------------------------------------
+                # -----------------------------------------
+                # RETURN REQUEST
+                # -----------------------------------------
 
-            elif request_type == "return":
+                else:
 
-                if locked_order.payment_status != (
-                    Order.PaymentStatus.PAID
-                ):
+                    OrderRequest.objects.create(
+                        order=locked_order,
+                        order_item=item,
+                        quantity=quantity,
+                        request_type=(
+                            OrderRequest.RequestType.RETURN
+                        ),
+                        reason=reason,
+                        return_image=return_image,
+                        refund_amount=refund_amount,
+                        status=(
+                            OrderRequest.RequestStatus.PENDING
+                        ),
+                    )
 
-                    messages.error(
+                    messages.success(
                         request,
-                        "Only paid orders can be returned."
+                        (
+                            f"Your return request for {item.product_name} "
+                            "has been submitted successfully and is "
+                            "waiting for admin approval."
+                        )
                     )
 
-                    return redirect(
-                        "orders:customer_order_detail",
-                        order_id=locked_order.order_id
-                    )
+        except ValidationError as error:
 
-                OrderRequest.objects.create(
-                    order=locked_order,
-                    request_type=OrderRequest.RequestType.RETURN,
-                    reason=reason,
-                    return_image=return_image,
-                    status=OrderRequest.RequestStatus.PENDING,
-                )
+            messages.error(request, str(error))
+            return item_redirect()
 
-                messages.success(
-                    request,
-                    "Your return request has been submitted "
-                    "successfully. It is waiting for admin approval."
-                )
+        return item_redirect()
 
-        return redirect(
-            "orders:customer_order_detail",
-            order_id=order.order_id
-        )
+    # -----------------------------------------------------
+    # DISPLAY REQUEST FORM FOR SELECTED PRODUCT ONLY
+    # -----------------------------------------------------
 
-    # =========================================
-    # DISPLAY REQUEST FORM
-    # =========================================
+    selected_item.available_for_request = (
+        get_item_available_quantity(selected_item)
+    )
 
     return render(
         request,
         "orders/order_request_form.html",
         {
             "order": order,
+            "items": [selected_item],
+            "order_items": [selected_item],
             "request_type": request_type,
+            "selected_item": selected_item,
         }
     )
 
 
-# =========================================
+# =========================================================
 # CUSTOMER INVOICE PREVIEW
-# =========================================
+# =========================================================
 
 @login_required(login_url="accounts:customer_login")
 def customer_invoice_preview(request, order_id):
@@ -1742,15 +1686,12 @@ def customer_invoice_preview(request, order_id):
     )
 
 
-# =========================================
+# =========================================================
 # CUSTOMER INVOICE PDF DOWNLOAD
-# =========================================
+# =========================================================
 
 @login_required(login_url="accounts:customer_login")
 def customer_invoice_pdf(request, order_id):
-
-    # Only the customer who owns this order
-    # can download its invoice.
 
     order = get_object_or_404(
         Order.objects
@@ -1824,10 +1765,6 @@ def customer_invoice_pdf(request, order_id):
 
     story = []
 
-    # ---------------------------------
-    # INVOICE HEADER
-    # ---------------------------------
-
     header_data = [
         [
             Paragraph("SHRISTI", brand_style),
@@ -1878,10 +1815,6 @@ def customer_invoice_pdf(request, order_id):
     story.append(header_table)
     story.append(Spacer(1, 10 * mm))
 
-    # ---------------------------------
-    # CUSTOMER INFORMATION
-    # ---------------------------------
-
     story.append(
         Paragraph("BILL TO", heading_style)
     )
@@ -1915,22 +1848,12 @@ def customer_invoice_pdf(request, order_id):
 
     story.append(Spacer(1, 8 * mm))
 
-    # ---------------------------------
-    # PRODUCT TABLE
-    # ---------------------------------
-
     story.append(
         Paragraph("ORDER ITEMS", heading_style)
     )
 
     product_data = [
-        [
-            "Product",
-            "SKU",
-            "Qty",
-            "Unit Price",
-            "Amount",
-        ]
+        ["Product", "SKU", "Qty", "Unit Price", "Amount"]
     ]
 
     for item in order.items.all():
@@ -2045,10 +1968,6 @@ def customer_invoice_pdf(request, order_id):
     story.append(product_table)
     story.append(Spacer(1, 8 * mm))
 
-    # ---------------------------------
-    # PRICE SUMMARY
-    # ---------------------------------
-
     summary_data = [
         [
             "Original Product Total",
@@ -2056,14 +1975,12 @@ def customer_invoice_pdf(request, order_id):
         ],
     ]
 
-    # Product discount
     if order.discount_total > 0:
         summary_data.append([
             "Product Discount",
             f"- INR {order.discount_total:.2f}",
         ])
 
-    # Coupon discount
     if order.coupon_discount > 0:
 
         coupon_label = "Coupon Discount"
@@ -2078,7 +1995,6 @@ def customer_invoice_pdf(request, order_id):
             f"- INR {order.coupon_discount:.2f}",
         ])
 
-    # Remaining price details
     summary_data.extend([
         [
             "Product Total",
@@ -2106,18 +2022,8 @@ def customer_invoice_pdf(request, order_id):
 
     summary_table.setStyle(
         TableStyle([
-            (
-                "ALIGN",
-                (1, 0),
-                (1, -1),
-                "RIGHT",
-            ),
-            (
-                "VALIGN",
-                (0, 0),
-                (-1, -1),
-                "MIDDLE",
-            ),
+            ("ALIGN", (1, 0), (1, -1), "RIGHT"),
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
             (
                 "TEXTCOLOR",
                 (0, 0),
@@ -2135,12 +2041,6 @@ def customer_invoice_pdf(request, order_id):
                 (0, 0),
                 (-1, -2),
                 9,
-            ),
-            (
-                "TEXTCOLOR",
-                (0, 0),
-                (-1, -2),
-                colors.HexColor("#755B46"),
             ),
             (
                 "LINEABOVE",
@@ -2185,10 +2085,6 @@ def customer_invoice_pdf(request, order_id):
     story.append(summary_table)
     story.append(Spacer(1, 10 * mm))
 
-    # ---------------------------------
-    # PAYMENT INFORMATION
-    # ---------------------------------
-
     story.append(
         Paragraph(
             f"<b>Payment Method:</b> "
@@ -2222,10 +2118,6 @@ def customer_invoice_pdf(request, order_id):
             small_style
         )
     )
-
-    # ---------------------------------
-    # BUILD PDF
-    # ---------------------------------
 
     document.build(story)
 

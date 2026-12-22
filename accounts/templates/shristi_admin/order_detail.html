@@ -19,7 +19,7 @@
         <div>
             <span class="customer-eyebrow">ORDER MANAGEMENT</span>
             <h1>Order Details</h1>
-            <p>Review customer information and manage this order.</p>
+            <p>Review customer information and manage individual products in this order.</p>
         </div>
 
         <a href="{% url 'orders:admin_order_list' %}"
@@ -29,6 +29,7 @@
         </a>
 
     </div>
+
 
     <!-- ORDER OVERVIEW -->
 
@@ -55,7 +56,7 @@
 
         <div class="order-overview-status">
 
-            <span class="order-overview-label">CURRENT STATUS</span>
+            <span class="order-overview-label">OVERALL ORDER STATUS</span>
 
             <span class="order-status-badge">
                 {{ order.get_status_display }}
@@ -64,6 +65,7 @@
         </div>
 
     </div>
+
 
     <!-- PENDING RETURN REQUESTS -->
 
@@ -82,8 +84,8 @@
 
                 <p>
                     {{ order.full_name|default:"Customer" }}
-                    has submitted a return request.
-                    Please review it below.
+                    has submitted the following return request(s).
+                    Please review each product and quantity.
                 </p>
             </div>
 
@@ -96,8 +98,21 @@
                 <div class="order-pending-request-meta">
 
                     <strong>
-                        {{ customer_request.get_request_type_display }}
+                        Return Request #{{ customer_request.id }}
                     </strong>
+
+                    <span>
+                        Product:
+                        {% if customer_request.order_item %}
+                            {{ customer_request.order_item.product_name }}
+                        {% else %}
+                            Product information unavailable
+                        {% endif %}
+                    </span>
+
+                    <span>
+                        Quantity: {{ customer_request.quantity }}
+                    </span>
 
                     <span>
                         Requested by:
@@ -115,12 +130,25 @@
                     {{ customer_request.reason }}
                 </p>
 
+                {% if customer_request.return_image %}
+
+                    <p class="order-pending-request-reason">
+
+                        <strong>Return Image:</strong>
+
+                        <a href="{{ customer_request.return_image.url }}"
+                           target="_blank"
+                           rel="noopener noreferrer">
+                            View Uploaded Image
+                        </a>
+
+                    </p>
+
+                {% endif %}
+
                 <div class="order-pending-request-actions">
 
-                    <!-- APPROVE RETURN REQUEST -->
-
                     <form method="POST">
-
                         {% csrf_token %}
 
                         <input
@@ -138,6 +166,7 @@
                         <button
                             type="submit"
                             class="order-request-review-button order-request-approve-button"
+                            onclick="return confirm('Approve this return request for {{ customer_request.quantity }} unit(s)?');"
                         >
                             <i class="fa-solid fa-check"></i>
                             Approve Return
@@ -145,10 +174,7 @@
 
                     </form>
 
-                    <!-- REJECT RETURN REQUEST -->
-
                     <form method="POST">
-
                         {% csrf_token %}
 
                         <input
@@ -166,6 +192,7 @@
                         <button
                             type="submit"
                             class="order-request-review-button order-request-reject-button"
+                            onclick="return confirm('Are you sure you want to reject this return request?');"
                         >
                             <i class="fa-solid fa-xmark"></i>
                             Reject Return
@@ -183,7 +210,8 @@
 
     {% endif %}
 
-    <!-- APPROVED RETURN & WALLET REFUND -->
+
+    <!-- APPROVED RETURNS AND INDIVIDUAL REFUNDS -->
 
     {% if approved_return_requests %}
 
@@ -192,16 +220,15 @@
         <div class="order-pending-request-header">
 
             <div class="order-pending-request-icon">
-                <i class="fa-solid fa-triangle-exclamation"></i>
+                <i class="fa-solid fa-wallet"></i>
             </div>
 
             <div>
-                <h2>Return Approved — Wallet Refund Required</h2>
+                <h2>Approved Returns — Wallet Refunds</h2>
 
                 <p>
-                    The return request has been approved.
-                    Complete the wallet refund below to credit
-                    the amount to the customer's Shristi Wallet.
+                    Review each approved return and complete its
+                    individual wallet refund.
                 </p>
             </div>
 
@@ -217,7 +244,20 @@
                         Return Request #{{ customer_request.id }}
                     </strong>
 
-                    <span>Approved</span>
+                    <span>
+                        Product:
+                        {% if customer_request.order_item %}
+                            {{ customer_request.order_item.product_name }}
+                        {% else %}
+                            Product information unavailable
+                        {% endif %}
+                    </span>
+
+                    <span>
+                        Quantity: {{ customer_request.quantity }}
+                    </span>
+
+                    <span>Return Approved</span>
 
                     <span>
                         {{ customer_request.created_at|date:"d M Y, h:i A" }}
@@ -239,44 +279,70 @@
 
                 {% endif %}
 
-                <!-- REFUND AMOUNT -->
+                <div class="order-refund-status">
+
+                    <span>Product</span>
+
+                    <strong>
+                        {% if customer_request.order_item %}
+                            {{ customer_request.order_item.product_name }}
+                        {% else %}
+                            Not available
+                        {% endif %}
+                    </strong>
+
+                </div>
+
+                <div class="order-refund-status">
+
+                    <span>Returned Quantity</span>
+
+                    <strong>
+                        {{ customer_request.quantity }}
+                    </strong>
+
+                </div>
 
                 <div class="order-refund-status">
 
                     <span>Refund Amount</span>
 
                     <strong>
-                        ₹{{ order.grand_total|floatformat:2 }}
+                        ₹{{ customer_request.refund_amount|floatformat:2 }}
                     </strong>
 
                 </div>
-
-                <!-- REFUND STATUS -->
 
                 <div class="order-refund-status">
 
                     <span>Refund Status</span>
 
-                    <strong>
-                        {{ order.get_payment_status_display }}
-                    </strong>
+                    {% if customer_request.refunded_at %}
+
+                        <strong>Credited to Wallet</strong>
+
+                    {% else %}
+
+                        <strong>Awaiting Refund</strong>
+
+                    {% endif %}
 
                 </div>
 
-                <!-- REFUND ACTION -->
-
                 <div class="order-pending-request-actions">
 
-                    {% if order.payment_status == "refunded" %}
+                    {% if customer_request.refunded_at %}
 
                         <div class="order-refund-completed-message">
 
                             <i class="fa-solid fa-circle-check"></i>
-                            Refund Credited to Shristi Wallet
+
+                            ₹{{ customer_request.refund_amount|floatformat:2 }}
+                            Credited to Shristi Wallet
 
                         </div>
 
-                    {% elif order.payment_status == "refund_pending" and order.status == "returned" %}
+                    {% else %}
 
                         <form
                             method="POST"
@@ -301,20 +367,13 @@
                                 type="submit"
                                 class="order-request-review-button order-request-approve-button order-refund-complete-button"
                             >
-
                                 <i class="fa-solid fa-wallet"></i>
-                                Complete Wallet Refund
 
+                                Credit ₹{{ customer_request.refund_amount|floatformat:2 }}
+                                to Wallet
                             </button>
 
                         </form>
-
-                    {% else %}
-
-                        <p class="order-pending-request-reason">
-                            The refund cannot be completed yet.
-                            Check the order and payment status.
-                        </p>
 
                     {% endif %}
 
@@ -327,6 +386,7 @@
     </div>
 
     {% endif %}
+
 
     <!-- MAIN CONTENT -->
 
@@ -378,6 +438,7 @@
 
             </div>
 
+
             <!-- SHIPPING ADDRESS -->
 
             <div class="order-panel">
@@ -400,7 +461,6 @@
                     <strong>{{ order.full_name }}</strong>
 
                     <p>{{ order.phone_number }}</p>
-
                     <p>{{ order.address_line }}</p>
 
                     {% if order.landmark %}
@@ -417,6 +477,7 @@
 
             </div>
 
+
             <!-- ORDERED PRODUCTS -->
 
             <div class="order-panel">
@@ -429,7 +490,7 @@
 
                     <div>
                         <h2>Ordered Products</h2>
-                        <p>Products included in this order</p>
+                        <p>Each product has an independent delivery status.</p>
                     </div>
 
                 </div>
@@ -439,12 +500,17 @@
                     <table class="order-products-table">
 
                         <thead>
+
                             <tr>
                                 <th>PRODUCT</th>
                                 <th>PRICE</th>
-                                <th>QTY</th>
+                                <th>ORDERED</th>
+                                <th>CANCELLED</th>
+                                <th>RETURNED</th>
+                                <th>REMAINING</th>
                                 <th>SUBTOTAL</th>
                             </tr>
+
                         </thead>
 
                         <tbody>
@@ -454,6 +520,7 @@
                                 <tr>
 
                                     <td>
+
                                         <div class="order-product-name">
 
                                             <strong>
@@ -467,15 +534,20 @@
                                             {% endif %}
 
                                         </div>
+
                                     </td>
 
                                     <td class="order-price">
                                         ₹{{ item.selling_price|floatformat:2 }}
                                     </td>
 
-                                    <td>
-                                        {{ item.quantity }}
-                                    </td>
+                                    <td>{{ item.quantity }}</td>
+
+                                    <td>{{ item.cancelled_quantity }}</td>
+
+                                    <td>{{ item.returned_quantity }}</td>
+
+                                    <td>{{ item.remaining_quantity }}</td>
 
                                     <td class="order-price order-subtotal">
                                         ₹{{ item.subtotal|floatformat:2 }}
@@ -486,7 +558,7 @@
                             {% empty %}
 
                                 <tr>
-                                    <td colspan="4" class="order-empty-products">
+                                    <td colspan="7" class="order-empty-products">
                                         No products found for this order.
                                     </td>
                                 </tr>
@@ -501,11 +573,362 @@
 
             </div>
 
+
+            <!-- INDIVIDUAL PRODUCT DELIVERY MANAGEMENT -->
+
+            <div class="order-panel">
+
+                <div class="order-panel-header">
+
+                    <div class="order-panel-icon">
+                        <i class="fa-solid fa-truck-fast"></i>
+                    </div>
+
+                    <div>
+                        <h2>Individual Product Delivery Management</h2>
+                        <p>
+                            Update tracking and delivery information
+                            separately for every product.
+                        </p>
+                    </div>
+
+                </div>
+
+                {% for item in order.items.all %}
+
+                    <div class="order-item-management-card">
+
+                        <div class="order-item-management-header">
+
+                            <div>
+
+                                <h3>{{ item.product_name }}</h3>
+
+                                {% if item.product_sku %}
+                                    <span>SKU: {{ item.product_sku }}</span>
+                                {% endif %}
+
+                            </div>
+
+                            <span class="order-status-badge">
+                                {{ item.get_status_display }}
+                            </span>
+
+                        </div>
+
+
+                        <!-- ITEM QUANTITY INFORMATION -->
+
+                        <div class="order-information-grid">
+
+                            <div class="order-information-item">
+                                <span>Ordered Quantity</span>
+                                <strong>{{ item.quantity }}</strong>
+                            </div>
+
+                            <div class="order-information-item">
+                                <span>Cancelled Quantity</span>
+                                <strong>{{ item.cancelled_quantity }}</strong>
+                            </div>
+
+                            <div class="order-information-item">
+                                <span>Returned Quantity</span>
+                                <strong>{{ item.returned_quantity }}</strong>
+                            </div>
+
+                            <div class="order-information-item">
+                                <span>Remaining Quantity</span>
+                                <strong>{{ item.remaining_quantity }}</strong>
+                            </div>
+
+                        </div>
+
+
+                        <!-- CURRENT TRACKING INFORMATION -->
+
+                        <div class="order-item-tracking-information">
+
+                            <h4>Current Tracking Information</h4>
+
+                            <div class="order-information-grid">
+
+                                <div class="order-information-item">
+                                    <span>Shipping Carrier</span>
+                                    <strong>
+                                        {{ item.shipping_carrier|default:"Not assigned" }}
+                                    </strong>
+                                </div>
+
+                                <div class="order-information-item">
+                                    <span>Tracking Number</span>
+                                    <strong>
+                                        {{ item.tracking_number|default:"Not assigned" }}
+                                    </strong>
+                                </div>
+
+                                <div class="order-information-item">
+                                    <span>Estimated Delivery</span>
+                                    <strong>
+                                        {% if item.estimated_delivery_date %}
+                                            {{ item.estimated_delivery_date|date:"d M Y" }}
+                                        {% else %}
+                                            Not available
+                                        {% endif %}
+                                    </strong>
+                                </div>
+
+                                <div class="order-information-item">
+                                    <span>Shipped At</span>
+                                    <strong>
+                                        {% if item.shipped_at %}
+                                            {{ item.shipped_at|date:"d M Y, h:i A" }}
+                                        {% else %}
+                                            Not shipped yet
+                                        {% endif %}
+                                    </strong>
+                                </div>
+
+                                <div class="order-information-item">
+                                    <span>Delivered At</span>
+                                    <strong>
+                                        {% if item.delivered_at %}
+                                            {{ item.delivered_at|date:"d M Y, h:i A" }}
+                                        {% else %}
+                                            Not delivered yet
+                                        {% endif %}
+                                    </strong>
+                                </div>
+
+                            </div>
+
+                        </div>
+
+
+                        <!-- UPDATE INDIVIDUAL ITEM STATUS -->
+
+                        <form method="POST" class="order-status-form order-item-update-form">
+
+                            {% csrf_token %}
+
+                            <input
+                                type="hidden"
+                                name="action"
+                                value="update_item_status"
+                            >
+
+                            <input
+                                type="hidden"
+                                name="item_id"
+                                value="{{ item.pk }}"
+                            >
+
+                            <h4>Update Product Delivery</h4>
+
+                            <div class="order-item-form-grid">
+
+                                <div class="order-item-form-field">
+
+                                    <label for="itemStatus{{ item.pk }}">
+                                        Delivery Status
+                                    </label>
+
+                                    <select
+    name="status"
+    id="itemStatus{{ item.pk }}"
+    required
+    {% if item.remaining_quantity <= 0 %}disabled{% endif %}
+>
+    {% for value, label in item_status_choices %}
+        {% if value != "cancelled" and value != "returned" %}
+            <option
+                value="{{ value }}"
+                {% if item.status == value %}selected{% endif %}
+            >
+                {{ label }}
+            </option>
+        {% endif %}
+    {% endfor %}
+</select>
+
+                                </div>
+
+
+                                <div class="order-item-form-field">
+
+                                    <label for="carrier{{ item.pk }}">
+                                        Shipping Carrier
+                                    </label>
+
+                                    <input
+                                        type="text"
+                                        name="shipping_carrier"
+                                        id="carrier{{ item.pk }}"
+                                        value="{{ item.shipping_carrier }}"
+                                        maxlength="100"
+                                        placeholder="e.g. Delhivery, DTDC"
+                                    >
+
+                                </div>
+
+
+                                <div class="order-item-form-field">
+
+                                    <label for="tracking{{ item.pk }}">
+                                        Tracking Number
+                                    </label>
+
+                                    <input
+                                        type="text"
+                                        name="tracking_number"
+                                        id="tracking{{ item.pk }}"
+                                        value="{{ item.tracking_number }}"
+                                        maxlength="100"
+                                        placeholder="Enter tracking number"
+                                    >
+
+                                </div>
+
+
+                                <div class="order-item-form-field">
+
+                                    <label for="deliveryDate{{ item.pk }}">
+                                        Estimated Delivery Date
+                                    </label>
+
+                                    <input
+                                        type="date"
+                                        name="estimated_delivery_date"
+                                        id="deliveryDate{{ item.pk }}"
+                                        value="{% if item.estimated_delivery_date %}{{ item.estimated_delivery_date|date:'Y-m-d' }}{% endif %}"
+                                    >
+
+                                </div>
+
+                            </div>
+
+                            <button
+                                type="submit"
+                                class="order-status-btn"
+                                onclick="return confirm('Update delivery information for {{ item.product_name|escapejs }}?');"
+                            >
+                                <i class="fa-solid fa-check"></i>
+                                Save Product Delivery Details
+                            </button>
+
+                        </form>
+
+                    </div>
+
+                {% empty %}
+
+                    <p>No products available.</p>
+
+                {% endfor %}
+
+            </div>
+
+
+            <!-- ALL CUSTOMER REQUESTS HISTORY -->
+
+            {% if customer_requests %}
+
+            <div class="order-panel">
+
+                <div class="order-panel-header">
+
+                    <div class="order-panel-icon">
+                        <i class="fa-solid fa-clock-rotate-left"></i>
+                    </div>
+
+                    <div>
+                        <h2>Cancellation and Return History</h2>
+                        <p>Customer requests associated with this order</p>
+                    </div>
+
+                </div>
+
+                <div class="order-products-wrapper">
+
+                    <table class="order-products-table">
+
+                        <thead>
+
+                            <tr>
+                                <th>TYPE</th>
+                                <th>PRODUCT</th>
+                                <th>QTY</th>
+                                <th>STATUS</th>
+                                <th>REFUND</th>
+                                <th>DATE</th>
+                            </tr>
+
+                        </thead>
+
+                        <tbody>
+
+                            {% for customer_request in customer_requests %}
+
+                                <tr>
+
+                                    <td>
+                                        {{ customer_request.get_request_type_display }}
+                                    </td>
+
+                                    <td>
+                                        {% if customer_request.order_item %}
+                                            {{ customer_request.order_item.product_name }}
+                                        {% else %}
+                                            —
+                                        {% endif %}
+                                    </td>
+
+                                    <td>{{ customer_request.quantity }}</td>
+
+                                    <td>
+                                        {{ customer_request.get_status_display }}
+                                    </td>
+
+                                    <td>
+
+                                        {% if customer_request.refund_amount %}
+
+                                            ₹{{ customer_request.refund_amount|floatformat:2 }}
+
+                                            {% if customer_request.refunded_at %}
+                                                <span>Credited</span>
+                                            {% endif %}
+
+                                        {% else %}
+                                            —
+                                        {% endif %}
+
+                                    </td>
+
+                                    <td>
+                                        {{ customer_request.created_at|date:"d M Y" }}
+                                    </td>
+
+                                </tr>
+
+                            {% endfor %}
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            </div>
+
+            {% endif %}
+
         </div>
+
 
         <!-- RIGHT COLUMN -->
 
         <aside class="order-detail-sidebar">
+
 
             <!-- ORDER SUMMARY -->
 
@@ -568,6 +991,7 @@
 
             </div>
 
+
             <!-- PAYMENT INFORMATION -->
 
             <div class="order-panel">
@@ -589,7 +1013,6 @@
 
                     <div>
                         <span>Payment Method</span>
-
                         <strong>
                             {{ order.get_payment_method_display }}
                         </strong>
@@ -597,13 +1020,13 @@
 
                     <div>
                         <span>Payment Status</span>
-
                         <strong>
                             {{ order.get_payment_status_display }}
                         </strong>
                     </div>
 
                 </div>
+
 
                 <!-- UPDATE PAYMENT STATUS -->
 
@@ -647,7 +1070,8 @@
 
             </div>
 
-            <!-- UPDATE ORDER STATUS -->
+
+            <!-- OVERALL ORDER STATUS -->
 
             <div class="order-panel order-status-panel">
 
@@ -658,8 +1082,8 @@
                     </div>
 
                     <div>
-                        <h2>Order Status</h2>
-                        <p>Update order progress</p>
+                        <h2>Overall Order Status</h2>
+                        <p>Summary of the entire checkout</p>
                     </div>
 
                 </div>
@@ -674,12 +1098,17 @@
 
                 </div>
 
+                <p>
+                    Individual product delivery progress is managed
+                    separately in the product delivery section.
+                </p>
+
                 <form method="POST" class="order-status-form">
 
                     {% csrf_token %}
 
                     <label for="orderStatus">
-                        Change Status
+                        Change Overall Status
                     </label>
 
                     <select name="status" id="orderStatus" required>
@@ -702,7 +1131,7 @@
                         class="order-status-btn"
                     >
                         <i class="fa-solid fa-check"></i>
-                        Update Order Status
+                        Update Overall Status
                     </button>
 
                 </form>
@@ -717,14 +1146,23 @@
 
 {% endblock %}
 
+
 {% block extra_js %}
+
 <script>
+
     function confirmRefund(form) {
-        const amount = "{{ order.grand_total|floatformat:2 }}";
+
+        const amount = form.querySelector(
+            'button[type="submit"]'
+        ).textContent.trim();
 
         return confirm(
-            `This will credit ₹${amount} to the customer's Shristi Wallet. Do you want to continue?`
+            `Are you sure you want to credit ${amount} to the customer's Shristi Wallet?`
         );
+
     }
+
 </script>
+
 {% endblock %}

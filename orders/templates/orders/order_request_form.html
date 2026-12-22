@@ -3,11 +3,11 @@
 {% load static %}
 
 {% block title %}
-    {% if request_type == "return" %}
-        Return Request | Shristi
+    {% if request_type == "cancel" %}
+        Cancel Products
     {% else %}
-        Cancel Order | Shristi
-    {% endif %}
+        Return Products
+    {% endif %} | Shristi
 {% endblock %}
 
 {% block extra_css %}
@@ -16,30 +16,41 @@
 
 {% block content %}
 
-<div class="order-request-page">
+<section class="order-request-page">
+
     <div class="order-request-container">
 
         <div class="order-request-heading">
+
             <h1>
-                {% if request_type == "return" %}
-                    Return Request
+                {% if request_type == "cancel" %}
+                    Cancel Products
                 {% else %}
-                    Cancel Order
+                    Return Products
                 {% endif %}
             </h1>
 
             <p>
-                {% if request_type == "return" %}
-                    Tell us why you would like to return your order.
+                Order {{ order.order_id }}.
+                {% if request_type == "cancel" and selected_item %}
+                    Confirm cancellation of this product.
+                {% elif request_type == "cancel" %}
+                    Select the products and quantities you want to cancel.
+                {% elif selected_item %}
+                    Select the quantity of this product you want to return.
                 {% else %}
-                    Tell us why you would like to cancel your order.
+                    Select the products and quantities you want to return.
                 {% endif %}
             </p>
+
         </div>
+
 
         <div class="order-request-card">
 
+            <!-- ORDER INFORMATION -->
             <div class="order-request-order-info">
+
                 <p>
                     <strong>Order ID:</strong>
                     {{ order.order_id }}
@@ -49,228 +60,455 @@
                     <strong>Order Date:</strong>
                     {{ order.order_date|date:"d M Y" }}
                 </p>
+
+                <p>
+                    <strong>Order Status:</strong>
+                    {{ order.get_status_display }}
+                </p>
+
             </div>
 
-            <div class="order-request-products">
-                <h3>Products in this order</h3>
-
-                {% for item in order.items.all %}
-                    <div class="order-request-product">
-                        {{ item.product_name }}
-                        <span>&nbsp;× {{ item.quantity }}</span>
-                    </div>
-                {% empty %}
-                    <div class="order-request-product">
-                        Product information is unavailable.
-                    </div>
-                {% endfor %}
-            </div>
-
-            <div class="order-request-warning">
-                {% if request_type == "return" %}
-                    Please provide a reason for your return.
-                    You may also upload a product photo to help
-                    our team review your request.
-                {% else %}
-                    Once you confirm, your cancellation will be
-                    processed immediately. If this order has been
-                    paid, the refund will be credited to your
-                    Shristi wallet.
-                {% endif %}
-            </div>
 
             <form
-                method="POST"
-                id="orderRequestForm"
+                method="post"
                 enctype="multipart/form-data"
-                {% if request_type == "cancel" %}
-                    data-request-type="cancel"
-                    data-is-paid="{% if order.payment_status == 'paid' %}true{% else %}false{% endif %}"
-                    data-refund-amount="{{ order.grand_total|floatformat:2 }}"
-                {% else %}
-                    data-request-type="return"
-                {% endif %}
+                id="order-request-form"
             >
+
                 {% csrf_token %}
 
+
+                <!-- PRODUCT SELECTION -->
+                <div class="order-request-products">
+
+                    <h3>
+                        {% if request_type == "cancel" and selected_item %}
+                            Product to Cancel
+                        {% elif request_type == "cancel" %}
+                            Select Products to Cancel
+                        {% elif selected_item %}
+                            Product to Return
+                        {% else %}
+                            Select Products and Quantities
+                        {% endif %}
+                    </h3>
+
+
+                    {% for item in items %}
+
+                        <div class="order-request-product">
+
+                            <div class="order-request-product-info">
+
+                                <strong>
+                                    {{ item.product_name }}
+                                </strong>
+
+                                <p>
+                                    SKU: {{ item.product_sku|default:"-" }}
+                                </p>
+
+                                <p>
+                                    Ordered: {{ item.quantity }}
+                                    · Cancelled: {{ item.cancelled_quantity }}
+                                    · Returned: {{ item.returned_quantity }}
+                                </p>
+
+                                <p>
+                                    <strong>
+                                        Available:
+                                        {{ item.available_for_request }}
+                                    </strong>
+                                </p>
+
+                            </div>
+
+
+                            {% if request_type == "cancel" and selected_item %}
+
+                                <!-- INDIVIDUAL CANCELLATION -->
+                                <div class="order-request-quantity">
+
+                                    <p>
+                                        <strong>
+                                            All {{ item.available_for_request }}
+                                            remaining unit(s) will be cancelled.
+                                        </strong>
+                                    </p>
+
+                                    <p>
+                                        No quantity selection is required.
+                                    </p>
+
+                                </div>
+
+
+                            {% else %}
+
+                                <!-- RETURN QUANTITY OR PARENT ORDER QUANTITY -->
+                                <div class="order-request-quantity">
+
+                                    <label for="quantity_{{ item.id }}">
+                                        Quantity
+                                    </label>
+
+                                    <input
+                                        type="number"
+                                        id="quantity_{{ item.id }}"
+                                        name="quantity_{{ item.id }}"
+                                        min="0"
+                                        max="{{ item.available_for_request }}"
+                                        value="0"
+                                        {% if item.available_for_request == 0 %}
+                                            disabled
+                                        {% endif %}
+                                    >
+
+                                </div>
+
+                            {% endif %}
+
+                        </div>
+
+                    {% empty %}
+
+                        <p>
+                            No products are available for this request.
+                        </p>
+
+                    {% endfor %}
+
+                </div>
+
+
+                <!-- REASON -->
                 <div class="order-request-field">
-                    <label for="reason">Reason</label>
+
+                    <label for="reason">
+
+                        Reason for
+                        {% if request_type == "cancel" %}
+                            Cancellation
+                        {% else %}
+                            Return
+                        {% endif %}
+
+                    </label>
+
 
                     <select id="reason" name="reason" required>
-                        <option value="">Select a reason</option>
 
-                        {% if request_type == "return" %}
-                            <option value="Wrong product received">Wrong product received</option>
-                            <option value="Product damaged">Product damaged</option>
-                            <option value="Product not as described">Product not as described</option>
-                            <option value="Quality issue">Quality issue</option>
-                            <option value="Changed my mind">Changed my mind</option>
-                            <option value="Other">Other reason</option>
+                        <option value="">
+                            Choose a reason
+                        </option>
+
+
+                        {% if request_type == "cancel" %}
+
+                            <option value="Ordered by mistake">
+                                Ordered by mistake
+                            </option>
+
+                            <option value="Found a better product">
+                                Found a better product
+                            </option>
+
+                            <option value="Delivery taking too long">
+                                Delivery taking too long
+                            </option>
+
+                            <option value="Changed my mind">
+                                Changed my mind
+                            </option>
+
                         {% else %}
-                            <option value="Ordered by mistake">Ordered by mistake</option>
-                            <option value="Found a better product">Found a better product</option>
-                            <option value="Delivery taking too long">Delivery taking too long</option>
-                            <option value="Changed my mind">Changed my mind</option>
-                            <option value="Other">Other reason</option>
+
+                            <option value="Wrong product received">
+                                Wrong product received
+                            </option>
+
+                            <option value="Product damaged">
+                                Product damaged
+                            </option>
+
+                            <option value="Product not as described">
+                                Product not as described
+                            </option>
+
+                            <option value="Quality issue">
+                                Quality issue
+                            </option>
+
+                            <option value="Changed my mind">
+                                Changed my mind
+                            </option>
+
                         {% endif %}
+
+
+                        <option value="Other">
+                            Other
+                        </option>
+
                     </select>
-                </div>
 
-                <div
-                    class="order-request-field"
-                    id="customReasonContainer"
-                    hidden
-                >
-                    <label for="customReason">Please explain</label>
 
-                    <textarea
-                        id="customReason"
-                        name="custom_reason"
-                        maxlength="2000"
-                        placeholder="Please explain your reason..."
-                    ></textarea>
-                </div>
+                    <div
+                        class="order-request-custom-reason"
+                        id="custom-reason-wrapper"
+                        hidden
+                    >
 
-                {% if request_type == "return" %}
-                    <div class="order-request-field order-request-image-upload">
-                        <label for="returnImage">
-                            Product Image
-                            <span class="optional-label">(Optional)</span>
+                        <label for="custom_reason">
+                            Please explain your reason
                         </label>
+
+                        <textarea
+                            id="custom_reason"
+                            name="custom_reason"
+                            maxlength="2000"
+                            placeholder="Enter your reason..."
+                        ></textarea>
+
+                    </div>
+
+                </div>
+
+
+                <!-- RETURN IMAGE -->
+                {% if request_type == "return" %}
+
+                    <div class="order-request-image-upload">
+
+                        <label for="return_image">
+
+                            Product Image
+
+                            <span class="optional-label">
+                                (Optional)
+                            </span>
+
+                        </label>
+
 
                         <input
                             type="file"
-                            id="returnImage"
+                            id="return_image"
                             name="return_image"
                             accept="image/jpeg,image/png,image/webp"
                         >
 
+
                         <p class="order-request-help">
-                            You may upload a photo of the product
-                            to help our team review your return
-                            request. JPG, PNG, or WEBP only.
-                            Maximum file size: 5 MB.
+                            Upload a clear image of the product.
+                            JPG, PNG or WEBP. Maximum size 5 MB.
                         </p>
 
-                        <div id="returnImagePreviewContainer" hidden>
-                            <img
-                                id="returnImagePreview"
-                                src=""
-                                alt="Selected return product image"
-                            >
-
-                            <button
-                                type="button"
-                                id="removeReturnImage"
-                            >
-                                Remove Image
-                            </button>
-                        </div>
                     </div>
+
                 {% endif %}
 
+
+                <!-- WARNING -->
+                <div class="order-request-warning">
+
+                    {% if request_type == "cancel" and selected_item %}
+
+                        All remaining eligible units of this product
+                        will be cancelled automatically.
+
+                        Eligible paid amounts will be refunded to
+                        your Shristi Wallet.
+
+                        Other products in this order will not be affected.
+
+                    {% elif request_type == "cancel" %}
+
+                        Only the quantities you select will be cancelled.
+
+                        Eligible paid amounts will be refunded to
+                        your Shristi Wallet.
+
+                    {% else %}
+
+                        Your return request will be reviewed by our
+                        admin team.
+
+                        The selected quantities will be returned only
+                        after approval.
+
+                    {% endif %}
+
+                </div>
+
+
+                <!-- ACTIONS -->
                 <div class="order-request-actions">
-                    <a
-                        class="order-request-back"
-                        href="{% url 'orders:customer_order_detail' order.order_id %}"
+
+
+                    {% if selected_item %}
+
+                        <a
+                            href="{% url 'orders:customer_order_item_detail' order.order_id selected_item.pk %}"
+                            class="order-request-back"
+                        >
+                            ← Back to Product
+
+                        </a>
+
+                    {% else %}
+
+                        <a
+                            href="{% url 'orders:customer_order_detail' order.order_id %}"
+                            class="order-request-back"
+                        >
+                            ← Back to Order
+                        </a>
+
+                    {% endif %}
+
+
+                    <button
+                        type="submit"
+                        class="order-request-submit"
                     >
-                        ← Back to Order
-                    </a>
 
-                    <button type="submit" class="order-request-submit">
-                        {% if request_type == "return" %}
-                            Submit Return Request
+                        Submit
+
+                        {% if request_type == "cancel" %}
+                            Cancellation
                         {% else %}
-                            Submit Cancellation Request
+                            Return
                         {% endif %}
+
+                        Request
+
                     </button>
+
                 </div>
+
             </form>
+
         </div>
+
     </div>
-</div>
 
-{% if request_type == "cancel" %}
-    <!-- CANCELLATION CONFIRMATION MODAL -->
-    <div
-        class="cancel-confirm-overlay"
-        id="cancelConfirmModal"
-        aria-hidden="true"
-        hidden
-    >
-        <div
-            class="cancel-confirm-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="cancelConfirmTitle"
-            aria-describedby="cancelConfirmDescription"
-        >
-            <div class="cancel-confirm-icon">
-                <i class="fa-solid fa-circle-exclamation"></i>
-            </div>
-
-            <span class="cancel-confirm-eyebrow">Shristi Order Update</span>
-
-            <h2 id="cancelConfirmTitle">Confirm Order Cancellation</h2>
-
-            <p id="cancelConfirmDescription">
-                Are you sure you want to cancel this order?
-            </p>
-
-            <div class="cancel-confirm-refund" id="cancelRefundInfo">
-                <div class="cancel-confirm-refund-label">
-                    Refund to Shristi Wallet
-                </div>
-
-                <div class="cancel-confirm-refund-amount" id="cancelRefundAmount">
-                    ₹0.00
-                </div>
-
-                <p>
-                    This amount will be credited to your Shristi wallet
-                    when the cancellation is processed.
-                </p>
-            </div>
-
-            <div
-                class="cancel-confirm-unpaid"
-                id="cancelUnpaidInfo"
-                hidden
-            >
-                <i class="fa-solid fa-circle-info"></i>
-                <p>
-                    This order has not been paid for. No refund will
-                    be credited to your Shristi wallet.
-                </p>
-            </div>
-
-            <p class="cancel-confirm-final-note">
-                This action will cancel your order and cannot be undone.
-            </p>
-
-            <div class="cancel-confirm-actions">
-                <button
-                    type="button"
-                    class="cancel-confirm-back"
-                    id="cancelGoBack"
-                >
-                    Go Back
-                </button>
-
-                <button
-                    type="button"
-                    class="cancel-confirm-submit"
-                    id="confirmCancellation"
-                >
-                    Confirm Cancellation
-                </button>
-            </div>
-        </div>
-    </div>
-{% endif %}
+</section>
 
 {% endblock %}
 
+
 {% block extra_js %}
-<script src="{% static 'orders/js/order_request_form.js' %}" defer></script>
+
+<script>
+(() => {
+
+    const reason = document.getElementById("reason");
+
+    const wrapper = document.getElementById(
+        "custom-reason-wrapper"
+    );
+
+    const custom = document.getElementById(
+        "custom_reason"
+    );
+
+    const form = document.getElementById(
+        "order-request-form"
+    );
+
+
+    // Show the custom reason field when Other is selected.
+    const syncReason = () => {
+
+        const show = reason && reason.value === "Other";
+
+        if (wrapper) {
+            wrapper.hidden = !show;
+        }
+
+        if (custom) {
+            custom.required = !!show;
+        }
+
+    };
+
+
+    reason?.addEventListener(
+        "change",
+        syncReason
+    );
+
+    syncReason();
+
+
+    // Validate quantities only when quantity inputs exist.
+    // Individual product cancellation has no quantity input.
+    form?.addEventListener("submit", (event) => {
+
+        const quantityInputs = [
+            ...form.querySelectorAll(
+                'input[name^="quantity_"]'
+            )
+        ];
+
+        if (quantityInputs.length === 0) {
+            return;
+        }
+
+
+        const selected = quantityInputs.some(
+            input =>
+                !input.disabled &&
+                Number(input.value) > 0
+        );
+
+
+        if (!selected) {
+
+            event.preventDefault();
+
+            alert(
+                "Please select at least one product quantity."
+            );
+
+            return;
+        }
+
+
+        for (const input of quantityInputs) {
+
+            if (input.disabled) {
+                continue;
+            }
+
+            const value = Number(input.value);
+
+            const maximum = Number(input.max);
+
+
+            if (
+                !Number.isInteger(value) ||
+                value < 0 ||
+                value > maximum
+            ) {
+
+                event.preventDefault();
+
+                alert(
+                    "Please enter a valid quantity for each selected product."
+                );
+
+                input.focus();
+
+                return;
+            }
+
+        }
+
+    });
+
+})();
+</script>
+
 {% endblock %}

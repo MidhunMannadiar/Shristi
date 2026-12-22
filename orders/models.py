@@ -1,9 +1,7 @@
-
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
 import uuid
-
 
 
 class Order(models.Model):
@@ -62,9 +60,7 @@ class Order(models.Model):
         related_name="orders"
     )
 
-    order_date = models.DateTimeField(
-        default=timezone.now
-    )
+    order_date = models.DateTimeField(default=timezone.now)
 
     full_name = models.CharField(max_length=150)
     phone_number = models.CharField(max_length=15)
@@ -121,9 +117,9 @@ class Order(models.Model):
     )
 
     wallet_amount_used = models.DecimalField(
-    max_digits=12,
-    decimal_places=2,
-    default=0.00
+        max_digits=12,
+        decimal_places=2,
+        default=0.00
     )
 
     payment_method = models.CharField(
@@ -148,6 +144,7 @@ class Order(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     def save(self, *args, **kwargs):
+
         if not self.order_id:
             self.order_id = (
                 f"SHR-{uuid.uuid4().hex[:10].upper()}"
@@ -160,8 +157,18 @@ class Order(models.Model):
 
 
 
-
 class OrderItem(models.Model):
+
+    # Individual product delivery status.
+    class ItemStatus(models.TextChoices):
+        PENDING = "pending", "Pending"
+        CONFIRMED = "confirmed", "Confirmed"
+        PROCESSING = "processing", "Processing"
+        SHIPPED = "shipped", "Shipped"
+        OUT_FOR_DELIVERY = "out_for_delivery", "Out for Delivery"
+        DELIVERED = "delivered", "Delivered"
+        CANCELLED = "cancelled", "Cancelled"
+        RETURNED = "returned", "Returned"
 
     order = models.ForeignKey(
         Order,
@@ -175,16 +182,11 @@ class OrderItem(models.Model):
         related_name="order_items"
     )
 
-    # Product information snapshot
     product_name = models.CharField(max_length=200)
     product_sku = models.CharField(max_length=50)
     product_description = models.TextField(blank=True)
-    product_image = models.CharField(
-        max_length=255,
-        blank=True
-    )
+    product_image = models.CharField(max_length=255, blank=True)
 
-    # Price snapshot
     original_price = models.DecimalField(
         max_digits=10,
         decimal_places=2
@@ -195,17 +197,60 @@ class OrderItem(models.Model):
         decimal_places=2
     )
 
-    # Immutable offer snapshot captured when the order is created.
     offer_name = models.CharField(max_length=120, blank=True)
     offer_type = models.CharField(max_length=20, blank=True)
-    offer_id = models.PositiveIntegerField(null=True, blank=True)
-    offer_discount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+
+    offer_id = models.PositiveIntegerField(
+        null=True,
+        blank=True
+    )
+
+    offer_discount = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=0
+    )
 
     quantity = models.PositiveIntegerField()
 
-    created_at = models.DateTimeField(
-        auto_now_add=True
+    # Independent delivery status for this product.
+    status = models.CharField(
+        max_length=20,
+        choices=ItemStatus.choices,
+        default=ItemStatus.PENDING
     )
+
+    # Individual shipment information.
+    tracking_number = models.CharField(
+        max_length=100,
+        blank=True
+    )
+
+    shipping_carrier = models.CharField(
+        max_length=100,
+        blank=True
+    )
+
+    estimated_delivery_date = models.DateField(
+        null=True,
+        blank=True
+    )
+
+    shipped_at = models.DateTimeField(
+        null=True,
+        blank=True
+    )
+
+    delivered_at = models.DateTimeField(
+        null=True,
+        blank=True
+    )
+
+    # Individual cancellation and return quantities.
+    cancelled_quantity = models.PositiveIntegerField(default=0)
+    returned_quantity = models.PositiveIntegerField(default=0)
+
+    created_at = models.DateTimeField(auto_now_add=True)
 
     @property
     def subtotal(self):
@@ -221,14 +266,27 @@ class OrderItem(models.Model):
             self.original_price - self.selling_price,
             0
         )
-
         return discount_per_item * self.quantity
+
+    @property
+    def remaining_quantity(self):
+        return max(
+            0,
+            self.quantity
+            - self.cancelled_quantity
+            - self.returned_quantity
+        )
+
+    @property
+    def is_fully_processed(self):
+        return self.remaining_quantity == 0
 
     def __str__(self):
         return f"{self.product_name} - {self.order.order_id}"
 
     class Meta:
         ordering = ["id"]
+
 
 class OrderRequest(models.Model):
 
@@ -245,6 +303,28 @@ class OrderRequest(models.Model):
         Order,
         on_delete=models.CASCADE,
         related_name="customer_requests"
+    )
+
+    # Nullable so existing historical requests remain valid.
+    order_item = models.ForeignKey(
+        OrderItem,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="requests"
+    )
+
+    quantity = models.PositiveIntegerField(default=1)
+
+    refund_amount = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=0
+    )
+
+    refunded_at = models.DateTimeField(
+        null=True,
+        blank=True
     )
 
     request_type = models.CharField(
@@ -266,9 +346,7 @@ class OrderRequest(models.Model):
         default=RequestStatus.PENDING
     )
 
-    admin_note = models.TextField(
-        blank=True
-    )
+    admin_note = models.TextField(blank=True)
 
     reviewed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -278,9 +356,7 @@ class OrderRequest(models.Model):
         related_name="reviewed_order_requests"
     )
 
-    created_at = models.DateTimeField(
-        auto_now_add=True
-    )
+    created_at = models.DateTimeField(auto_now_add=True)
 
     reviewed_at = models.DateTimeField(
         null=True,
@@ -288,9 +364,10 @@ class OrderRequest(models.Model):
     )
 
     def __str__(self):
+
         return (
-            f"{self.get_request_type_display()} request "
-            f"for {self.order.order_id}"
+            f"{self.get_request_type_display()} "
+            f"request for {self.order.order_id}"
         )
 
     class Meta:

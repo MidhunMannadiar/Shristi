@@ -1,0 +1,830 @@
+
+{% extends "storefront/base.html" %}
+{% load static %}
+
+{% block title %}{{ item.product_name }} | Order Details | Shristi{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'orders/css/customer_order_detail.css' %}">
+
+<style>
+    .customer-order-product-single {
+        display: flex;
+        align-items: flex-start;
+        gap: 22px;
+        padding: 24px 0;
+    }
+
+    .customer-order-product-single img,
+    .customer-order-product-single .product-placeholder {
+        width: 135px;
+        height: 155px;
+        object-fit: cover;
+        background: #F8F6F1;
+        border-radius: 5px;
+        flex-shrink: 0;
+    }
+
+    .customer-order-product-single-info {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .customer-order-product-single-info h3 {
+        font-family: "Cormorant Garamond", serif;
+        font-size: 25px;
+        margin: 0 0 12px;
+        color: #49382C;
+    }
+
+    .customer-order-product-single-info p {
+        margin: 7px 0;
+        color: #755B46;
+        font-size: 14px;
+    }
+
+    .customer-order-item-status {
+        display: inline-block;
+        margin-top: 12px;
+        padding: 7px 13px;
+        background: #F1EDE5;
+        color: #755B46;
+        border-radius: 4px;
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+    .customer-order-item-message {
+        padding: 17px;
+        margin: 20px 0;
+        border-radius: 5px;
+        background: #F8F6F1;
+        border-left: 4px solid #A89580;
+    }
+
+    .customer-order-item-message strong {
+        display: block;
+        margin-bottom: 7px;
+        color: #49382C;
+    }
+
+    .customer-order-item-message p {
+        margin: 5px 0;
+        font-size: 14px;
+        line-height: 1.6;
+        color: #755B46;
+    }
+
+    .customer-order-item-information {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 15px;
+    }
+
+    .customer-order-item-information div {
+        padding: 15px;
+        background: #F8F6F1;
+        border-radius: 5px;
+    }
+
+    .customer-order-item-information span {
+        display: block;
+        font-size: 12px;
+        color: #A89580;
+        margin-bottom: 6px;
+    }
+
+    .customer-order-item-information strong {
+        font-size: 14px;
+        overflow-wrap: anywhere;
+        color: #49382C;
+    }
+
+    .customer-order-item-history {
+        width: 100%;
+        border-collapse: collapse;
+    }
+
+    .customer-order-item-history th,
+    .customer-order-item-history td {
+        padding: 13px 10px;
+        text-align: left;
+        border-bottom: 1px solid #EAE3DA;
+        font-size: 13px;
+    }
+
+    .customer-order-item-history th {
+        color: #755B46;
+    }
+
+    .customer-order-item-actions {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-top: 20px;
+    }
+
+    .customer-order-item-actions a {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 12px 18px;
+        border-radius: 4px;
+        text-decoration: none;
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+    .customer-order-item-cancel {
+        color: #A33B32;
+        border: 1px solid #A33B32;
+    }
+
+    .customer-order-item-return {
+        color: white;
+        background: #755B46;
+        border: 1px solid #755B46;
+    }
+
+    .customer-order-item-back {
+        color: #755B46;
+        border: 1px solid #E3D8C8;
+    }
+
+    @media (max-width: 650px) {
+        .customer-order-product-single {
+            flex-direction: column;
+        }
+
+        .customer-order-item-information {
+            grid-template-columns: 1fr;
+        }
+
+        .customer-order-item-history {
+            min-width: 500px;
+        }
+
+        .customer-order-item-history-wrap {
+            overflow-x: auto;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<main class="customer-order-detail">
+
+    <!-- PAGE HEADER -->
+    <header class="customer-order-header">
+
+        <div>
+            <div class="customer-order-eyebrow">
+                Shristi · Product Details
+            </div>
+
+            <h1>Order Details</h1>
+
+            <p class="customer-order-subtitle">
+                Order
+                <span class="customer-order-number">
+                    #{{ order.order_id }}
+                </span>
+            </p>
+        </div>
+
+        <div class="customer-order-date">
+            Placed on {{ order.order_date|date:"d M Y, h:i A" }}
+        </div>
+
+    </header>
+
+    <!-- PRODUCT DELIVERY TRACKING -->
+    <section class="customer-order-tracking">
+
+        <div class="customer-order-tracking-header">
+
+            <div>
+                <h2>Product Delivery Tracking</h2>
+                <p>Follow the delivery progress of this product.</p>
+            </div>
+
+            <div class="customer-order-tracking-current">
+                {% if pending_cancel_request %}
+                    Cancellation Pending
+                {% elif pending_return_request %}
+                    Return Request Pending
+                {% elif item.status == "cancelled" %}
+                    Product Cancelled
+                {% elif item.status == "returned" %}
+                    Product Returned
+                {% else %}
+                    {{ item.get_status_display }}
+                {% endif %}
+            </div>
+
+        </div>
+
+        {% if item.status == "cancelled" %}
+
+            <div class="customer-order-item-message">
+                <strong>
+                    <i class="fa-solid fa-circle-check"></i>
+                    Product Cancelled
+                </strong>
+
+                <p>
+                    All remaining units of this product have been cancelled.
+                    Other products in your order are not affected.
+                </p>
+            </div>
+
+        {% elif item.status == "returned" %}
+
+            <div class="customer-order-item-message">
+                <strong>
+                    <i class="fa-solid fa-box-open"></i>
+                    Product Returned
+                </strong>
+
+                <p>
+                    All remaining units of this product have been returned.
+                    Other products in your order are not affected.
+                </p>
+            </div>
+
+        {% else %}
+
+            {% if pending_cancel_request %}
+
+                <div class="customer-order-item-message">
+                    <strong>
+                        <i class="fa-solid fa-clock"></i>
+                        Cancellation Request Pending
+                    </strong>
+
+                    <p>
+                        Your request to cancel
+                        {{ pending_cancel_request.quantity }} unit(s)
+                        is awaiting review.
+                    </p>
+
+                    <p>
+                        Requested on:
+                        {{ pending_cancel_request.created_at|date:"d M Y, h:i A" }}
+                    </p>
+                </div>
+
+            {% endif %}
+
+            {% if pending_return_request %}
+
+                <div class="customer-order-item-message">
+                    <strong>
+                        <i class="fa-solid fa-clock"></i>
+                        Return Request Pending
+                    </strong>
+
+                    <p>
+                        Your request to return
+                        {{ pending_return_request.quantity }} unit(s)
+                        is awaiting review.
+                    </p>
+
+                    <p>
+                        Requested on:
+                        {{ pending_return_request.created_at|date:"d M Y, h:i A" }}
+                    </p>
+                </div>
+
+            {% endif %}
+
+            <!-- DELIVERY TRACKING STEPS -->
+            <div class="customer-order-tracking-scroll">
+
+                <div class="customer-order-track track-{{ item.status }}">
+
+                    <div class="customer-order-track-line">
+                        <div class="customer-order-track-fill"></div>
+                    </div>
+
+                    {% for step in tracking_steps %}
+
+                        <div class="customer-order-track-step
+                            {% if forloop.counter0 < tracking_index %}
+                                completed
+                            {% elif forloop.counter0 == tracking_index %}
+                                current
+                            {% endif %}">
+
+                            <div class="customer-order-track-icon">
+                                <i class="fa-solid {{ step.icon }}"></i>
+                            </div>
+
+                            <span class="customer-order-track-label">
+                                {{ step.label }}
+                            </span>
+
+                        </div>
+
+                    {% endfor %}
+
+                </div>
+
+            </div>
+
+        {% endif %}
+
+    </section>
+
+    <!-- MAIN CONTENT -->
+    <div class="customer-order-layout">
+
+        <!-- LEFT COLUMN -->
+        <div class="customer-order-main">
+
+            <!-- SELECTED PRODUCT ONLY -->
+            <section class="customer-order-card">
+
+                <div class="customer-order-card-header">
+                    <h2>Product Information</h2>
+
+                    <span class="customer-order-card-count">
+                        Selected Product
+                    </span>
+                </div>
+
+                <div class="customer-order-product-single">
+
+                    {% if item.product_image_url %}
+
+                        <img
+                            src="{{ item.product_image_url }}"
+                            alt="{{ item.product_name }}"
+                            loading="lazy"
+                        >
+
+                    {% else %}
+
+                        <div class="product-placeholder">
+                            <i class="fa-regular fa-image"></i>
+                        </div>
+
+                    {% endif %}
+
+                    <div class="customer-order-product-single-info">
+
+                        <h3>{{ item.product_name }}</h3>
+
+                        <p>SKU: {{ item.product_sku }}</p>
+
+                        <p>
+                            Unit Price:
+                            ₹{{ item.selling_price|floatformat:2 }}
+                        </p>
+
+                        <p>Ordered Quantity: {{ item.quantity }}</p>
+
+                        <p>
+                            Cancelled Quantity:
+                            {{ item.cancelled_quantity }}
+                        </p>
+
+                        <p>
+                            Returned Quantity:
+                            {{ item.returned_quantity }}
+                        </p>
+
+                        <p>
+                            Remaining Quantity:
+                            {{ item.remaining_quantity }}
+                        </p>
+
+                        <div class="customer-order-item-status">
+                            {{ item.get_status_display }}
+                        </div>
+
+                    </div>
+
+                </div>
+
+                {% if item.cancelled_quantity > 0 and item.remaining_quantity > 0 %}
+
+                    <div class="customer-order-item-message">
+                        <strong>Partial Cancellation</strong>
+
+                        <p>
+                            {{ item.cancelled_quantity }} unit(s) have been
+                            cancelled. {{ item.remaining_quantity }} unit(s)
+                            remain active.
+                        </p>
+                    </div>
+
+                {% endif %}
+
+                {% if item.returned_quantity > 0 and item.remaining_quantity > 0 %}
+
+                    <div class="customer-order-item-message">
+                        <strong>Partial Return</strong>
+
+                        <p>
+                            {{ item.returned_quantity }} unit(s) have been
+                            returned. {{ item.remaining_quantity }} unit(s)
+                            remain active.
+                        </p>
+                    </div>
+
+                {% endif %}
+
+            </section>
+
+            <!-- SHIPPING INFORMATION -->
+            {% if item.status == "shipped" or item.status == "out_for_delivery" or item.status == "delivered" %}
+
+                <section class="customer-order-card">
+
+                    <div class="customer-order-card-header">
+                        <h2>Shipping Information</h2>
+                    </div>
+
+                    <div class="customer-order-item-information">
+
+                        <div>
+                            <span>Shipping Carrier</span>
+                            <strong>
+                                {{ item.shipping_carrier|default:"Not available" }}
+                            </strong>
+                        </div>
+
+                        <div>
+                            <span>Tracking Number</span>
+                            <strong>
+                                {{ item.tracking_number|default:"Not available" }}
+                            </strong>
+                        </div>
+
+                        <div>
+                            <span>Estimated Delivery</span>
+                            <strong>
+                                {% if item.estimated_delivery_date %}
+                                    {{ item.estimated_delivery_date|date:"d M Y" }}
+                                {% else %}
+                                    Not available
+                                {% endif %}
+                            </strong>
+                        </div>
+
+                        <div>
+                            <span>Shipped On</span>
+                            <strong>
+                                {% if item.shipped_at %}
+                                    {{ item.shipped_at|date:"d M Y, h:i A" }}
+                                {% else %}
+                                    Not available
+                                {% endif %}
+                            </strong>
+                        </div>
+
+                        <div>
+                            <span>Delivered On</span>
+                            <strong>
+                                {% if item.delivered_at %}
+                                    {{ item.delivered_at|date:"d M Y, h:i A" }}
+                                {% else %}
+                                    Not delivered yet
+                                {% endif %}
+                            </strong>
+                        </div>
+
+                    </div>
+
+                </section>
+
+            {% endif %}
+
+            <!-- RETURN REQUEST STATUS -->
+            {% if latest_return_request and not pending_return_request %}
+
+                <section class="customer-order-card">
+
+                    <div class="customer-order-card-header">
+                        <h2>Return Request Update</h2>
+                    </div>
+
+                    {% if latest_return_request.status == "approved" %}
+
+                        <div class="customer-order-item-message">
+
+                            {% if latest_return_request.refunded_at %}
+
+                                <strong>
+                                    <i class="fa-solid fa-circle-check"></i>
+                                    Return Refund Completed
+                                </strong>
+
+                                <p>
+                                    ₹{{ latest_return_request.refund_amount|floatformat:2 }}
+                                    has been credited to your Shristi Wallet.
+                                </p>
+
+                                <p>
+                                    Refunded on:
+                                    {{ latest_return_request.refunded_at|date:"d M Y, h:i A" }}
+                                </p>
+
+                                <a href="{% url 'wallet:wallet_detail' %}">
+                                    View Shristi Wallet
+                                </a>
+
+                            {% else %}
+
+                                <strong>
+                                    <i class="fa-solid fa-clock"></i>
+                                    Return Approved · Refund Pending
+                                </strong>
+
+                                <p>
+                                    Your return request has been approved.
+                                    A refund of
+                                    ₹{{ latest_return_request.refund_amount|floatformat:2 }}
+                                    is awaiting processing.
+                                </p>
+
+                            {% endif %}
+
+                        </div>
+
+                    {% elif latest_return_request.status == "rejected" %}
+
+                        <div class="customer-order-item-message">
+
+                            <strong>
+                                <i class="fa-solid fa-circle-info"></i>
+                                Return Request Rejected
+                            </strong>
+
+                            <p>
+                                Your return request was not approved.
+                            </p>
+
+                            {% if latest_return_request.admin_note %}
+                                <p>
+                                    Admin Note:
+                                    {{ latest_return_request.admin_note }}
+                                </p>
+                            {% endif %}
+
+                        </div>
+
+                    {% endif %}
+
+                </section>
+
+            {% endif %}
+
+            <!-- REQUEST HISTORY -->
+            {% if customer_requests %}
+
+                <section class="customer-order-card">
+
+                    <div class="customer-order-card-header">
+                        <h2>Request History</h2>
+                    </div>
+
+                    <div class="customer-order-item-history-wrap">
+
+                        <table class="customer-order-item-history">
+
+                            <thead>
+                                <tr>
+                                    <th>Request</th>
+                                    <th>Quantity</th>
+                                    <th>Status</th>
+                                    <th>Date</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+
+                                {% for customer_request in customer_requests %}
+
+                                    <tr>
+                                        <td>
+                                            {{ customer_request.get_request_type_display }}
+                                        </td>
+
+                                        <td>
+                                            {{ customer_request.quantity }}
+                                        </td>
+
+                                        <td>
+                                            {{ customer_request.get_status_display }}
+                                        </td>
+
+                                        <td>
+                                            {{ customer_request.created_at|date:"d M Y" }}
+                                        </td>
+                                    </tr>
+
+                                {% endfor %}
+
+                            </tbody>
+
+                        </table>
+
+                    </div>
+
+                </section>
+
+            {% endif %}
+
+        </div>
+
+        <!-- RIGHT COLUMN -->
+        <aside class="customer-order-sidebar">
+
+            <!-- PRODUCT PRICE SUMMARY -->
+            <section class="customer-order-summary">
+
+                <h2>Product Price Summary</h2>
+
+                <div class="customer-order-total-row">
+                    <span>Unit Price</span>
+                    <span>
+                        ₹{{ item.selling_price|floatformat:2 }}
+                    </span>
+                </div>
+
+                <div class="customer-order-total-row">
+                    <span>Quantity</span>
+                    <span>{{ item.quantity }}</span>
+                </div>
+
+                <div class="customer-order-total-row">
+                    <span>Product Subtotal</span>
+                    <span>
+                        ₹{{ item.subtotal|floatformat:2 }}
+                    </span>
+                </div>
+
+            </section>
+
+            <!-- PAYMENT INFORMATION -->
+            <section class="customer-order-card">
+
+                <div class="customer-order-card-header">
+                    <h2>Payment Information</h2>
+                </div>
+
+                <div class="customer-order-payment-info">
+                    <span>Payment Method</span>
+                    <strong>{{ order.get_payment_method_display }}</strong>
+                </div>
+
+                <div class="customer-order-payment-info">
+                    <span>Payment Status</span>
+                    <strong>{{ order.get_payment_status_display }}</strong>
+                </div>
+
+            </section>
+
+            <!-- DELIVERY ADDRESS -->
+            <section class="customer-order-card">
+
+                <div class="customer-order-card-header">
+                    <h2>Delivery Address</h2>
+                </div>
+
+                <div class="customer-order-address">
+
+                    <div class="customer-order-address-name">
+                        {{ order.full_name }}
+                    </div>
+
+                    <p>{{ order.address_line }}</p>
+
+                    {% if order.landmark %}
+                        <p>{{ order.landmark }}</p>
+                    {% endif %}
+
+                    <p>
+                        {{ order.city }},
+                        {{ order.state }} -
+                        {{ order.pincode }}
+                    </p>
+
+                    <p class="customer-order-address-phone">
+                        {{ order.phone_number }}
+                    </p>
+
+                </div>
+
+            </section>
+
+            <!-- INVOICE ACTIONS -->
+            <div class="customer-order-invoice-actions">
+
+                <a
+                    href="{% url 'orders:customer_invoice_preview' order.order_id %}"
+                    class="customer-order-invoice-btn"
+                >
+                    <i class="fa-regular fa-eye"></i>
+                    View Invoice
+                </a>
+
+                <a
+                    href="{% url 'orders:customer_invoice_pdf' order.order_id %}"
+                    class="customer-order-invoice-btn primary"
+                >
+                    <i class="fa-solid fa-download"></i>
+                    Download Invoice
+                </a>
+
+            </div>
+
+            <!-- INDIVIDUAL PRODUCT ACTIONS -->
+            <section class="customer-order-card">
+
+                <div class="customer-order-card-header">
+                    <h2>Product Actions</h2>
+                </div>
+
+                <div class="customer-order-item-actions">
+
+                    {% if item.remaining_quantity > 0 %}
+
+                        {% if pending_cancel_request or pending_return_request %}
+
+                            <span class="customer-order-item-status">
+                                <i class="fa-solid fa-clock"></i>
+                                Request Pending
+                            </span>
+
+                        {% elif item.status == "delivered" %}
+
+                            {% if order.payment_status == "paid" %}
+
+                                <a
+                                    href="{% url 'orders:customer_order_item_request' order.order_id item.pk 'return' %}"
+                                    class="customer-order-item-return"
+                                >
+                                    <i class="fa-solid fa-rotate-left"></i>
+                                    Request Return
+                                </a>
+
+                            {% else %}
+
+                                <span class="customer-order-item-status">
+                                    Return unavailable until payment is confirmed
+                                </span>
+
+                            {% endif %}
+
+                        {% elif item.status == "pending" or item.status == "confirmed" or item.status == "processing" %}
+
+                            <a
+                                href="{% url 'orders:customer_order_item_request' order.order_id item.pk 'cancel' %}"
+                                class="customer-order-item-cancel"
+                            >
+                                <i class="fa-solid fa-xmark"></i>
+                                Cancel Product
+                            </a>
+
+                        {% endif %}
+
+                    {% else %}
+
+                        <span class="customer-order-item-status">
+                            No remaining quantity available
+                        </span>
+
+                    {% endif %}
+
+                    <a
+                        href="{% url 'orders:customer_order_detail' order.order_id %}"
+                        class="customer-order-item-back"
+                    >
+                        Back to Order Summary
+                    </a>
+
+                    <a
+                        href="{% url 'orders:my_orders' %}"
+                        class="customer-order-item-back"
+                    >
+                        <i class="fa-solid fa-arrow-left"></i>
+                        Back to My Orders
+                    </a>
+
+                </div>
+
+            </section>
+
+        </aside>
+
+    </div>
+
+    
+</main>
+
+{% endblock %}

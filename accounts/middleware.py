@@ -41,3 +41,31 @@ class BlockedUserMiddleware:
                 return redirect("accounts:customer_login")
 
         return self.get_response(request)
+
+
+
+class NoCacheAuthenticatedPagesMiddleware:
+    """
+    Prevent authenticated pages from being restored from the browser cache
+    after logout. This is especially important for profile and account pages.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        was_authenticated = bool(
+            getattr(request, "user", None)
+            and request.user.is_authenticated
+        )
+
+        response = self.get_response(request)
+
+        if was_authenticated:
+            response["Cache-Control"] = (
+                "no-store, no-cache, must-revalidate, max-age=0, private"
+            )
+            response["Pragma"] = "no-cache"
+            response["Expires"] = "0"
+
+        return response
