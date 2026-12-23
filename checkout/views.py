@@ -15,6 +15,7 @@ from django.http import JsonResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.urls import reverse
 from django.views.decorators.http import require_POST
+from django.views.decorators.cache import never_cache
 
 from accounts.models import Address
 from accounts.forms import AddressForm
@@ -680,6 +681,7 @@ def redirect_if_cart_invalid(request):
 # ADDRESS SELECTION
 # ---------------------------------------------------------
 
+@never_cache
 @login_required(login_url="accounts:customer_login")
 def address_selection(request):
 
@@ -764,6 +766,7 @@ def address_selection(request):
 # PAYMENT SELECTION
 # ---------------------------------------------------------
 
+@never_cache
 @login_required(login_url="accounts:customer_login")
 def payment_selection(request):
 
@@ -2046,7 +2049,7 @@ def place_cod_order(
 # CONFIRM ORDER
 # ---------------------------------------------------------
 
-
+@never_cache
 @login_required(login_url="accounts:customer_login")
 def confirm_order(request):
 

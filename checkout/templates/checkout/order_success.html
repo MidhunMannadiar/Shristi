@@ -541,6 +541,24 @@
 
 <script>
     (function () {
+        const cartUrl = "{% url 'cart:cart_detail' %}";
+
+        // Add a history entry for the completed checkout page.
+        history.pushState(
+            { checkoutCompleted: true },
+            "",
+            window.location.href
+        );
+
+        // When the customer presses Back, go directly to the cart.
+        window.addEventListener("popstate", function () {
+            window.location.replace(cartUrl);
+        });
+    })();
+</script>
+
+<script>
+    (function () {
         const container = document.getElementById(
             "success-confetti-container"
         );

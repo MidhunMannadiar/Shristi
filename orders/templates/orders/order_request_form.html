@@ -1,18 +1,79 @@
-
 {% extends "storefront/base.html" %}
 {% load static %}
 
 {% block title %}
     {% if request_type == "cancel" %}
-        Cancel Products
+        Cancel Product
     {% else %}
-        Return Products
+        Return Product
     {% endif %} | Shristi
 {% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'orders/css/order_request_form.css' %}">
+
+<style>
+    .order-request-refund-preview {
+        margin: 20px 0;
+        padding: 18px;
+        background: #F8F6F1;
+        border: 1px solid #E3D8C8;
+        border-radius: 5px;
+    }
+
+    .order-request-refund-preview h3 {
+        margin: 0 0 12px;
+        color: #49382C;
+        font-size: 17px;
+    }
+
+    .order-request-refund-preview p {
+        margin: 7px 0;
+        color: #755B46;
+        font-size: 14px;
+        line-height: 1.6;
+    }
+
+    .order-request-refund-amount {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        padding-top: 12px;
+        margin-top: 12px;
+        border-top: 1px solid #E3D8C8;
+        color: #49382C;
+        font-weight: 600;
+    }
+
+    .order-request-refund-amount strong {
+        font-size: 20px;
+        color: #755B46;
+    }
+
+    .order-request-quantity-info {
+        margin-top: 12px;
+        color: #755B46;
+        font-size: 13px;
+    }
+
+    .order-request-warning {
+        line-height: 1.7;
+    }
+
+    .order-request-custom-reason[hidden] {
+        display: none !important;
+    }
+
+    @media (max-width: 600px) {
+        .order-request-refund-amount {
+            align-items: flex-start;
+            flex-direction: column;
+        }
+    }
+</style>
 {% endblock %}
+
 
 {% block content %}
 
@@ -24,22 +85,19 @@
 
             <h1>
                 {% if request_type == "cancel" %}
-                    Cancel Products
+                    Cancel Product
                 {% else %}
-                    Return Products
+                    Return Product
                 {% endif %}
             </h1>
 
             <p>
                 Order {{ order.order_id }}.
-                {% if request_type == "cancel" and selected_item %}
-                    Confirm cancellation of this product.
-                {% elif request_type == "cancel" %}
-                    Select the products and quantities you want to cancel.
-                {% elif selected_item %}
-                    Select the quantity of this product you want to return.
+
+                {% if request_type == "cancel" %}
+                    Review the cancellation and refund details before continuing.
                 {% else %}
-                    Select the products and quantities you want to return.
+                    Review the product details before submitting your return request.
                 {% endif %}
             </p>
 
@@ -78,21 +136,10 @@
                 {% csrf_token %}
 
 
-                <!-- PRODUCT SELECTION -->
+                <!-- PRODUCT DETAILS -->
                 <div class="order-request-products">
 
-                    <h3>
-                        {% if request_type == "cancel" and selected_item %}
-                            Product to Cancel
-                        {% elif request_type == "cancel" %}
-                            Select Products to Cancel
-                        {% elif selected_item %}
-                            Product to Return
-                        {% else %}
-                            Select Products and Quantities
-                        {% endif %}
-                    </h3>
-
+                    <h3>Product Details</h3>
 
                     {% for item in items %}
 
@@ -109,64 +156,38 @@
                                 </p>
 
                                 <p>
-                                    Ordered: {{ item.quantity }}
-                                    · Cancelled: {{ item.cancelled_quantity }}
-                                    · Returned: {{ item.returned_quantity }}
+                                    <strong>
+                                        Selling Price:
+                                        ₹{{ item.selling_price|floatformat:2 }}
+                                    </strong>
                                 </p>
 
                                 <p>
                                     <strong>
-                                        Available:
-                                        {{ item.available_for_request }}
+                                        Original Order Quantity:
+                                        {{ item.quantity }}
+                                    </strong>
+                                </p>
+
+                                {% if item.pk == selected_item.pk %}
+
+                                    <p>
+                                        <strong>
+                                            Remaining Eligible Quantity:
+                                            {{ available_quantity }}
+                                        </strong>
+                                    </p>
+
+                                {% endif %}
+
+                                <p>
+                                    <strong>
+                                        Original Product Subtotal:
+                                        ₹{{ item.subtotal|floatformat:2 }}
                                     </strong>
                                 </p>
 
                             </div>
-
-
-                            {% if request_type == "cancel" and selected_item %}
-
-                                <!-- INDIVIDUAL CANCELLATION -->
-                                <div class="order-request-quantity">
-
-                                    <p>
-                                        <strong>
-                                            All {{ item.available_for_request }}
-                                            remaining unit(s) will be cancelled.
-                                        </strong>
-                                    </p>
-
-                                    <p>
-                                        No quantity selection is required.
-                                    </p>
-
-                                </div>
-
-
-                            {% else %}
-
-                                <!-- RETURN QUANTITY OR PARENT ORDER QUANTITY -->
-                                <div class="order-request-quantity">
-
-                                    <label for="quantity_{{ item.id }}">
-                                        Quantity
-                                    </label>
-
-                                    <input
-                                        type="number"
-                                        id="quantity_{{ item.id }}"
-                                        name="quantity_{{ item.id }}"
-                                        min="0"
-                                        max="{{ item.available_for_request }}"
-                                        value="0"
-                                        {% if item.available_for_request == 0 %}
-                                            disabled
-                                        {% endif %}
-                                    >
-
-                                </div>
-
-                            {% endif %}
 
                         </div>
 
@@ -179,6 +200,70 @@
                     {% endfor %}
 
                 </div>
+
+
+                <!-- CANCELLATION REFUND PREVIEW -->
+                {% if request_type == "cancel" %}
+
+                    <div class="order-request-refund-preview">
+
+                        <h3>Cancellation and Refund Details</h3>
+
+                        <p>
+                            Product:
+                            <strong>{{ selected_item.product_name }}</strong>
+                        </p>
+
+                        <p>
+                            Quantity to cancel:
+                            <strong>{{ available_quantity }} unit(s)</strong>
+                        </p>
+
+
+                        {% if refund_eligible %}
+
+                            <p>
+                                Since your order has been paid, the eligible
+                                refund will be credited to your Shristi Wallet.
+                            </p>
+
+                            <div class="order-request-refund-amount">
+
+                                <span>Eligible Wallet Refund</span>
+
+                                <strong>
+                                    ₹{{ refund_preview|floatformat:2 }}
+                                </strong>
+
+                            </div>
+
+
+                        {% elif order.payment_status == "paid" or order.payment_status == "refund_pending" %}
+
+                            <p>
+                                This cancellation does not have a positive
+                                refundable amount. No wallet credit will be issued.
+                            </p>
+
+
+                        {% else %}
+
+                            <p>
+                                This order has not been paid. Cancelling it
+                                will not generate a wallet refund.
+                            </p>
+
+                        {% endif %}
+
+
+                        <p class="order-request-quantity-info">
+                            Only this product will be affected.
+                            Other products in your order will remain unchanged.
+                        </p>
+
+                    </div>
+
+                {% endif %}
 
 
                 <!-- REASON -->
@@ -221,6 +306,7 @@
                                 Changed my mind
                             </option>
 
+
                         {% else %}
 
                             <option value="Wrong product received">
@@ -253,6 +339,7 @@
                     </select>
 
 
+                    <!-- CUSTOM REASON -->
                     <div
                         class="order-request-custom-reason"
                         id="custom-reason-wrapper"
@@ -290,14 +377,12 @@
 
                         </label>
 
-
                         <input
                             type="file"
                             id="return_image"
                             name="return_image"
                             accept="image/jpeg,image/png,image/webp"
                         >
-
 
                         <p class="order-request-help">
                             Upload a clear image of the product.
@@ -312,30 +397,35 @@
                 <!-- WARNING -->
                 <div class="order-request-warning">
 
-                    {% if request_type == "cancel" and selected_item %}
+                    {% if request_type == "cancel" %}
 
-                        All remaining eligible units of this product
-                        will be cancelled automatically.
+                        All {{ available_quantity }} remaining eligible
+                        unit(s) of this product will be cancelled automatically.
 
-                        Eligible paid amounts will be refunded to
-                        your Shristi Wallet.
+                        {% if refund_eligible %}
+
+                            ₹{{ refund_preview|floatformat:2 }} will be
+                            credited to your Shristi Wallet.
+
+                        {% else %}
+
+                            No wallet refund will be issued because the order
+                            is unpaid or the eligible refund amount is zero.
+
+                        {% endif %}
 
                         Other products in this order will not be affected.
 
-                    {% elif request_type == "cancel" %}
-
-                        Only the quantities you select will be cancelled.
-
-                        Eligible paid amounts will be refunded to
-                        your Shristi Wallet.
 
                     {% else %}
 
-                        Your return request will be reviewed by our
-                        admin team.
+                        Your return request will include all
+                        {{ available_quantity }} remaining eligible
+                        unit(s) of this product.
 
-                        The selected quantities will be returned only
-                        after approval.
+                        Your request will be reviewed by our admin team.
+                        The product will be marked as returned and the
+                        eligible refund will be processed after approval.
 
                     {% endif %}
 
@@ -345,27 +435,12 @@
                 <!-- ACTIONS -->
                 <div class="order-request-actions">
 
-
-                    {% if selected_item %}
-
-                        <a
-                            href="{% url 'orders:customer_order_item_detail' order.order_id selected_item.pk %}"
-                            class="order-request-back"
-                        >
-                            ← Back to Product
-
-                        </a>
-
-                    {% else %}
-
-                        <a
-                            href="{% url 'orders:customer_order_detail' order.order_id %}"
-                            class="order-request-back"
-                        >
-                            ← Back to Order
-                        </a>
-
-                    {% endif %}
+                    <a
+                        href="{% url 'orders:customer_order_item_detail' order.order_id selected_item.pk %}"
+                        class="order-request-back"
+                    >
+                        ← Back to Product
+                    </a>
 
 
                     <button
@@ -373,15 +448,11 @@
                         class="order-request-submit"
                     >
 
-                        Submit
-
                         {% if request_type == "cancel" %}
-                            Cancellation
+                            Confirm Cancellation
                         {% else %}
-                            Return
+                            Submit Return Request
                         {% endif %}
-
-                        Request
 
                     </button>
 
@@ -401,108 +472,113 @@
 {% block extra_js %}
 
 <script>
-(() => {
+(function () {
 
-    const reason = document.getElementById("reason");
+    const form = document.getElementById("order-request-form");
 
-    const wrapper = document.getElementById(
+    const reasonSelect = document.getElementById("reason");
+
+    const customReasonWrapper = document.getElementById(
         "custom-reason-wrapper"
     );
 
-    const custom = document.getElementById(
-        "custom_reason"
-    );
-
-    const form = document.getElementById(
-        "order-request-form"
-    );
+    const customReasonInput = document.getElementById("custom_reason");
 
 
-    // Show the custom reason field when Other is selected.
-    const syncReason = () => {
+    /*
+     * SHOW / HIDE CUSTOM REASON
+     */
+    if (reasonSelect && customReasonWrapper) {
 
-        const show = reason && reason.value === "Other";
+        function toggleCustomReason() {
 
-        if (wrapper) {
-            wrapper.hidden = !show;
+            const isOther = reasonSelect.value === "Other";
+
+            customReasonWrapper.hidden = !isOther;
+
+            if (customReasonInput) {
+
+                customReasonInput.required = isOther;
+
+                if (!isOther) {
+                    customReasonInput.value = "";
+                }
+
+            }
+
         }
 
-        if (custom) {
-            custom.required = !!show;
-        }
-
-    };
-
-
-    reason?.addEventListener(
-        "change",
-        syncReason
-    );
-
-    syncReason();
-
-
-    // Validate quantities only when quantity inputs exist.
-    // Individual product cancellation has no quantity input.
-    form?.addEventListener("submit", (event) => {
-
-        const quantityInputs = [
-            ...form.querySelectorAll(
-                'input[name^="quantity_"]'
-            )
-        ];
-
-        if (quantityInputs.length === 0) {
-            return;
-        }
-
-
-        const selected = quantityInputs.some(
-            input =>
-                !input.disabled &&
-                Number(input.value) > 0
+        reasonSelect.addEventListener(
+            "change",
+            toggleCustomReason
         );
 
+        toggleCustomReason();
 
-        if (!selected) {
+    }
+
+
+    /*
+     * FORM SUBMISSION CONFIRMATION
+     */
+    if (!form) return;
+
+    form.addEventListener("submit", function (event) {
+
+        let confirmationMessage = "";
+
+
+        {% if request_type == "cancel" %}
+
+
+            {% if refund_eligible %}
+
+                confirmationMessage =
+                    "Are you sure you want to cancel this product?\n\n" +
+                    "Product: {{ selected_item.product_name|escapejs }}\n" +
+                    "Quantity: {{ available_quantity }} unit(s)\n" +
+                    "Wallet refund: ₹{{ refund_preview|floatformat:2 }}\n\n" +
+                    "The eligible refund will be credited to your Shristi Wallet.\n\n" +
+                    "Other products in this order will not be affected.";
+
+
+            {% elif order.payment_status == "paid" or order.payment_status == "refund_pending" %}
+
+                confirmationMessage =
+                    "Are you sure you want to cancel this product?\n\n" +
+                    "Product: {{ selected_item.product_name|escapejs }}\n" +
+                    "Quantity: {{ available_quantity }} unit(s)\n\n" +
+                    "No positive wallet refund is available for this cancellation.\n\n" +
+                    "Other products in this order will not be affected.";
+
+
+            {% else %}
+
+                confirmationMessage =
+                    "Are you sure you want to cancel this product?\n\n" +
+                    "Product: {{ selected_item.product_name|escapejs }}\n" +
+                    "Quantity: {{ available_quantity }} unit(s)\n\n" +
+                    "This order has not been paid, so no wallet refund will be issued.\n\n" +
+                    "Other products in this order will not be affected.";
+
+            {% endif %}
+
+
+        {% else %}
+
+            confirmationMessage =
+                "Are you sure you want to submit this return request?\n\n" +
+                "Product: {{ selected_item.product_name|escapejs }}\n" +
+                "Quantity: {{ available_quantity }} unit(s)\n\n" +
+                "All remaining eligible units of this product will be included.\n" +
+                "Your request will be sent to the admin team for approval.";
+
+        {% endif %}
+
+
+        if (!window.confirm(confirmationMessage)) {
 
             event.preventDefault();
-
-            alert(
-                "Please select at least one product quantity."
-            );
-
-            return;
-        }
-
-
-        for (const input of quantityInputs) {
-
-            if (input.disabled) {
-                continue;
-            }
-
-            const value = Number(input.value);
-
-            const maximum = Number(input.max);
-
-
-            if (
-                !Number.isInteger(value) ||
-                value < 0 ||
-                value > maximum
-            ) {
-
-                event.preventDefault();
-
-                alert(
-                    "Please enter a valid quantity for each selected product."
-                );
-
-                input.focus();
-
-                return;
-            }
 
         }
 

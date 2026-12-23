@@ -1,4 +1,3 @@
-
 /* =========================================
    SHRISTI CUSTOMER ORDER DETAILS
 ========================================= */
@@ -28,7 +27,9 @@
     box-sizing: border-box;
 }
 
-/* HEADER */
+/* =========================================
+   HEADER
+========================================= */
 
 .customer-order-header {
     display: flex;
@@ -86,7 +87,9 @@
     padding-bottom: 3px;
 }
 
-/* DELIVERY TRACKING */
+/* =========================================
+   DELIVERY TRACKING
+========================================= */
 
 .customer-order-tracking {
     background: #FFFFFF;
@@ -164,12 +167,29 @@
     transition: width .4s ease;
 }
 
-.track-pending .customer-order-track-fill { width: 0%; }
-.track-confirmed .customer-order-track-fill { width: 20%; }
-.track-processing .customer-order-track-fill { width: 40%; }
-.track-shipped .customer-order-track-fill { width: 60%; }
-.track-out_for_delivery .customer-order-track-fill { width: 80%; }
-.track-delivered .customer-order-track-fill { width: 100%; }
+.track-pending .customer-order-track-fill {
+    width: 0%;
+}
+
+.track-confirmed .customer-order-track-fill {
+    width: 20%;
+}
+
+.track-processing .customer-order-track-fill {
+    width: 40%;
+}
+
+.track-shipped .customer-order-track-fill {
+    width: 60%;
+}
+
+.track-out_for_delivery .customer-order-track-fill {
+    width: 80%;
+}
+
+.track-delivered .customer-order-track-fill {
+    width: 100%;
+}
 
 /* TRACKING STAGES */
 
@@ -282,7 +302,9 @@
     line-height: 1.7;
 }
 
-/* PENDING MESSAGES */
+/* =========================================
+   PENDING CANCELLATION / RETURN MESSAGES
+========================================= */
 
 .customer-order-cancellation-tracking-message,
 .customer-order-return-tracking-message {
@@ -365,7 +387,9 @@
     line-height: 1.6;
 }
 
-/* RETURN / REFUND MESSAGE */
+/* =========================================
+   RETURN / REFUND MESSAGE
+========================================= */
 
 .customer-order-refund-message {
     display: flex;
@@ -421,7 +445,9 @@
     gap: 12px;
 }
 
-/* CANCELLED ORDER */
+/* =========================================
+   CANCELLED ORDER
+========================================= */
 
 .customer-order-tracking.tracking-order-cancelled {
     padding: 0;
@@ -563,7 +589,9 @@
     line-height: 1.8;
 }
 
-/* ACTION BUTTONS */
+/* =========================================
+   ACTION BUTTONS
+========================================= */
 
 .customer-order-actions {
     margin: 0 0 24px;
@@ -620,7 +648,9 @@
     pointer-events: none;
 }
 
-/* MAIN LAYOUT */
+/* =========================================
+   MAIN LAYOUT
+========================================= */
 
 .customer-order-layout {
     display: grid;
@@ -634,7 +664,9 @@
     min-width: 0;
 }
 
-/* GENERAL CARDS */
+/* =========================================
+   GENERAL CARDS
+========================================= */
 
 .customer-order-card {
     background: var(--order-card);
@@ -672,7 +704,9 @@
     white-space: nowrap;
 }
 
-/* PAYMENT INFORMATION */
+/* =========================================
+   PAYMENT INFORMATION
+========================================= */
 
 .customer-order-payment-info {
     display: flex;
@@ -738,7 +772,9 @@
     background: #C05B50;
 }
 
-/* DELIVERY ADDRESS */
+/* =========================================
+   DELIVERY ADDRESS
+========================================= */
 
 .customer-order-address {
     color: var(--order-muted);
@@ -763,7 +799,9 @@
     font-weight: 500;
 }
 
-/* PRODUCT LIST */
+/* =========================================
+   PRODUCT LIST
+========================================= */
 
 .customer-order-product {
     display: flex;
@@ -836,7 +874,9 @@
     padding-top: 5px;
 }
 
-/* PRICE SUMMARY */
+/* =========================================
+   PRICE SUMMARY
+========================================= */
 
 .customer-order-summary {
     background: #FFFFFF;
@@ -907,7 +947,9 @@
     font-weight: 600;
 }
 
-/* INVOICE ACTIONS */
+/* =========================================
+   INVOICE ACTIONS
+========================================= */
 
 .customer-order-invoice-actions {
     display: grid;
@@ -952,7 +994,9 @@
     color: #FFFFFF;
 }
 
-/* BACK TO ORDERS */
+/* =========================================
+   BACK TO ORDERS
+========================================= */
 
 .customer-order-back-wrap {
     margin-top: 28px;
@@ -981,7 +1025,9 @@
     transform: translateX(-4px);
 }
 
-/* RESPONSIVE */
+/* =========================================
+   RESPONSIVE - TABLET
+========================================= */
 
 @media (max-width: 900px) {
     .customer-order-layout {
@@ -1008,6 +1054,10 @@
         padding: 25px 20px;
     }
 }
+
+/* =========================================
+   RESPONSIVE - MOBILE
+========================================= */
 
 @media (max-width: 700px) {
     .customer-order-detail {
@@ -1074,6 +1124,10 @@
     }
 }
 
+/* =========================================
+   RESPONSIVE - SMALL MOBILE
+========================================= */
+
 @media (max-width: 480px) {
     .customer-order-detail {
         padding: 30px 14px 45px;
@@ -1131,5 +1185,131 @@
 
     .customer-order-cancel-refund {
         padding: 15px;
+    }
+}
+
+/* =========================================
+   INDIVIDUAL PRODUCT ORDER DETAIL LAYOUT
+   Scoped to this page only
+========================================= */
+
+.customer-order-item-detail-page .customer-order-item-price-details {
+    margin: 18px 0 4px;
+    padding: 22px 24px;
+    border: 1px solid #EAE1D7;
+    border-radius: 7px;
+    background: #FBF9F6;
+}
+
+.customer-order-item-detail-page .customer-order-item-price-details h2 {
+    margin: 0 0 14px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #EAE1D7;
+    color: #49382C;
+    font-family: 'Jost', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+}
+
+.customer-order-item-detail-page .customer-order-item-price-details .customer-order-total-row {
+    padding: 9px 0;
+}
+
+.customer-order-item-detail-page .customer-order-item-price-details .customer-order-total-row.grand {
+    margin-top: 8px;
+    padding-top: 15px;
+}
+
+.customer-order-item-detail-page .customer-order-item-price-details .customer-order-total-row.grand span:last-child {
+    font-size: 25px;
+}
+
+/* PRODUCT ACTIONS */
+
+.customer-order-item-detail-page .customer-order-item-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+}
+
+.customer-order-item-detail-page .customer-order-item-actions > a,
+.customer-order-item-detail-page .customer-order-item-actions > span {
+    margin: 0;
+}
+
+.customer-order-item-detail-page .customer-order-item-actions .customer-order-item-back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 42px;
+    padding: 10px 15px;
+    border: 1px solid #E3D8C8;
+    border-radius: 5px;
+    color: #755B46;
+    background: #FFFFFF;
+    font-size: 12px;
+    text-decoration: none;
+    transition: all .2s ease;
+}
+
+.customer-order-item-detail-page .customer-order-item-actions .customer-order-item-back:hover {
+    border-color: #A45D43;
+    color: #844631;
+    background: #FAF3ED;
+}
+
+.customer-order-item-detail-page .customer-order-item-actions .customer-order-item-cancel,
+.customer-order-item-detail-page .customer-order-item-actions .customer-order-item-return {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 10px 16px;
+    border-radius: 5px;
+    font-size: 12px;
+    text-decoration: none;
+}
+
+.customer-order-item-detail-page .customer-order-item-actions .customer-order-item-cancel {
+    border: 1px solid #E5C8C2;
+    color: #A34D42;
+    background: #FFFFFF;
+}
+
+.customer-order-item-detail-page .customer-order-item-actions .customer-order-item-return {
+    border: 1px solid #A45D43;
+    color: #FFFFFF;
+    background: #A45D43;
+}
+
+.customer-order-item-detail-page .customer-order-item-actions .customer-order-item-cancel:hover {
+    color: #FFFFFF;
+    background: #A34D42;
+}
+
+.customer-order-item-detail-page .customer-order-item-actions .customer-order-item-return:hover {
+    background: #844631;
+}
+
+/* INDIVIDUAL PRODUCT PAGE - MOBILE */
+
+@media (max-width: 700px) {
+    .customer-order-item-detail-page .customer-order-item-price-details {
+        padding: 18px;
+    }
+
+    .customer-order-item-detail-page .customer-order-item-actions {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .customer-order-item-detail-page .customer-order-item-actions > a,
+    .customer-order-item-detail-page .customer-order-item-actions > span {
+        width: 100%;
+        text-align: center;
     }
 }
