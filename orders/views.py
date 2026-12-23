@@ -1299,15 +1299,8 @@ def customer_order_request(
         messages.error(request, "Invalid order request.")
         return redirect("orders:my_orders")
 
-    # -----------------------------------------------------
-    # REQUIRE AN INDIVIDUAL PRODUCT
-    # -----------------------------------------------------
-
     # Customer cancellation and return requests must always
     # identify one specific OrderItem.
-    #
-    # This prevents a request from affecting every product
-    # in the parent order.
 
     if item_id is None:
         messages.error(
@@ -1315,10 +1308,6 @@ def customer_order_request(
             "Please select an individual product to cancel or return."
         )
         return redirect("orders:my_orders")
-
-    # -----------------------------------------------------
-    # GET SELECTED PRODUCT
-    # -----------------------------------------------------
 
     selected_item = get_object_or_404(
         OrderItem.objects.select_related("order", "product"),
@@ -1332,10 +1321,6 @@ def customer_order_request(
             order_id=order.order_id,
             item_id=selected_item.pk
         )
-
-    # -----------------------------------------------------
-    # ITEM ELIGIBILITY
-    # -----------------------------------------------------
 
     def check_item_eligibility(item, current_order=None):
 
@@ -1371,10 +1356,6 @@ def customer_order_request(
         messages.error(request, str(error))
         return item_redirect()
 
-    # -----------------------------------------------------
-    # FORM PROCESSING
-    # -----------------------------------------------------
-
     if request.method == "POST":
 
         selected_reason = request.POST.get(
@@ -1406,10 +1387,6 @@ def customer_order_request(
             return redirect(request.path)
 
         return_image = None
-
-        # -------------------------------------------------
-        # RETURN IMAGE VALIDATION
-        # -------------------------------------------------
 
         if request_type == "return":
 
@@ -1451,10 +1428,6 @@ def customer_order_request(
                     )
                     return redirect(request.path)
 
-        # -------------------------------------------------
-        # LOCK ORDER AND PROCESS SELECTED PRODUCT
-        # -------------------------------------------------
-
         try:
 
             with transaction.atomic():
@@ -1480,19 +1453,9 @@ def customer_order_request(
                     get_item_available_quantity(item)
                 )
 
-                # -----------------------------------------
-                # CANCELLATION QUANTITY
-                # -----------------------------------------
-
                 if request_type == "cancel":
 
-                    # Cancel all remaining eligible units
-                    # belonging to this selected product only.
                     quantity = available_quantity
-
-                # -----------------------------------------
-                # RETURN QUANTITY
-                # -----------------------------------------
 
                 else:
 
@@ -1526,19 +1489,11 @@ def customer_order_request(
                         )
                     )
 
-                # -----------------------------------------
-                # CALCULATE ITEM REFUND
-                # -----------------------------------------
-
                 refund_amount = calculate_item_refund(
                     locked_order,
                     item,
                     quantity
                 )
-
-                # -----------------------------------------
-                # CANCELLATION
-                # -----------------------------------------
 
                 if request_type == "cancel":
 
@@ -1558,7 +1513,6 @@ def customer_order_request(
                         reviewed_at=timezone.now(),
                     )
 
-                    # Update only the selected product.
                     item.cancelled_quantity += quantity
 
                     update_item_terminal_status(item)
@@ -1570,7 +1524,6 @@ def customer_order_request(
                         ]
                     )
 
-                    # Restock only the cancelled product quantity.
                     restock_order_item(
                         order=locked_order,
                         customer_request=customer_request,
@@ -1581,7 +1534,6 @@ def customer_order_request(
                         ),
                     )
 
-                    # Refund eligible paid orders to wallet.
                     if locked_order.payment_status in [
                         Order.PaymentStatus.PAID,
                         Order.PaymentStatus.REFUND_PENDING,
@@ -1603,10 +1555,6 @@ def customer_order_request(
                             "Shristi Wallet."
                         )
                     )
-
-                # -----------------------------------------
-                # RETURN REQUEST
-                # -----------------------------------------
 
                 else:
 
@@ -1641,10 +1589,6 @@ def customer_order_request(
 
         return item_redirect()
 
-    # -----------------------------------------------------
-    # DISPLAY REQUEST FORM FOR SELECTED PRODUCT ONLY
-    # -----------------------------------------------------
-
     selected_item.available_for_request = (
         get_item_available_quantity(selected_item)
     )
@@ -1663,17 +1607,143 @@ def customer_order_request(
 
 
 # =========================================================
-# CUSTOMER INVOICE PREVIEW
+# INDIVIDUAL PRODUCT INVOICE HELPERS
+# =========================================================
+
+def get_item_invoice_number(order, item):
+    """
+    Generate a unique invoice number for one product in an order.
+    """
+
+    return f"INV-{order.order_id}-{item.pk}"
+
+
+def get_item_invoice_data(order, item):
+    """
+    Calculate invoice totals for one OrderItem.
+
+    Coupon discount and shipping are allocated proportionally
+    according to this item's selling-price subtotal.
+
+    The invoice always uses the original purchased quantity,
+    not the remaining quantity after cancellation or return.
+    """
+
+    money_places = Decimal("0.01")
+
+    original_price = Decimal(str(item.original_price or 0))
+    selling_price = Decimal(str(item.selling_price or 0))
+    quantity = int(item.quantity or 0)
+
+    original_subtotal = (
+        original_price * quantity
+    ).quantize(
+        money_places,
+        rounding=ROUND_HALF_UP
+    )
+
+    product_subtotal = (
+        selling_price * quantity
+    ).quantize(
+        money_places,
+        rounding=ROUND_HALF_UP
+    )
+
+    product_discount = max(
+        original_subtotal - product_subtotal,
+        Decimal("0.00")
+    ).quantize(
+        money_places,
+        rounding=ROUND_HALF_UP
+    )
+
+    order_product_total = Decimal(
+        str(order.product_total or 0)
+    )
+
+    order_coupon_discount = Decimal(
+        str(order.coupon_discount or 0)
+    )
+
+    order_shipping_charge = Decimal(
+        str(order.shipping_charge or 0)
+    )
+
+    if order_product_total > 0:
+
+        allocation_ratio = (
+            product_subtotal / order_product_total
+        )
+
+        coupon_discount = (
+            order_coupon_discount * allocation_ratio
+        ).quantize(
+            money_places,
+            rounding=ROUND_HALF_UP
+        )
+
+        shipping_charge = (
+            order_shipping_charge * allocation_ratio
+        ).quantize(
+            money_places,
+            rounding=ROUND_HALF_UP
+        )
+
+    else:
+
+        coupon_discount = Decimal("0.00")
+        shipping_charge = Decimal("0.00")
+
+    coupon_discount = min(
+        coupon_discount,
+        product_subtotal
+    )
+
+    grand_total = max(
+        product_subtotal
+        - coupon_discount
+        + shipping_charge,
+        Decimal("0.00")
+    ).quantize(
+        money_places,
+        rounding=ROUND_HALF_UP
+    )
+
+    return {
+        "original_subtotal": original_subtotal,
+        "product_discount": product_discount,
+        "product_subtotal": product_subtotal,
+        "coupon_discount": coupon_discount,
+        "shipping_charge": shipping_charge,
+        "grand_total": grand_total,
+    }
+
+
+# =========================================================
+# CUSTOMER INDIVIDUAL PRODUCT INVOICE PREVIEW
 # =========================================================
 
 @login_required(login_url="accounts:customer_login")
-def customer_invoice_preview(request, order_id):
+def customer_invoice_preview(request, order_id, item_id):
 
-    order = get_object_or_404(
-        Order.objects
-        .filter(user=request.user)
-        .prefetch_related("items"),
-        order_id=order_id
+    order_item = get_object_or_404(
+        OrderItem.objects
+        .select_related("order", "order__user"),
+        pk=item_id,
+        order__order_id=order_id,
+        order__user=request.user,
+    )
+
+    order = order_item.order
+
+    invoice_number = get_item_invoice_number(
+        order,
+        order_item
+    )
+
+    invoice_data = get_item_invoice_data(
+        order,
+        order_item
     )
 
     return render(
@@ -1681,23 +1751,38 @@ def customer_invoice_preview(request, order_id):
         "orders/customer_invoice.html",
         {
             "order": order,
-            "invoice_number": f"INV-{order.order_id}",
+            "item": order_item,
+            "invoice_number": invoice_number,
+            "invoice_data": invoice_data,
         }
     )
 
 
 # =========================================================
-# CUSTOMER INVOICE PDF DOWNLOAD
+# CUSTOMER INDIVIDUAL PRODUCT INVOICE PDF DOWNLOAD
 # =========================================================
 
 @login_required(login_url="accounts:customer_login")
-def customer_invoice_pdf(request, order_id):
+def customer_invoice_pdf(request, order_id, item_id):
 
-    order = get_object_or_404(
-        Order.objects
-        .filter(user=request.user)
-        .prefetch_related("items"),
-        order_id=order_id
+    order_item = get_object_or_404(
+        OrderItem.objects
+        .select_related("order", "order__user"),
+        pk=item_id,
+        order__order_id=order_id,
+        order__user=request.user,
+    )
+
+    order = order_item.order
+
+    invoice_number = get_item_invoice_number(
+        order,
+        order_item
+    )
+
+    invoice_data = get_item_invoice_data(
+        order,
+        order_item
     )
 
     buffer = BytesIO()
@@ -1709,7 +1794,7 @@ def customer_invoice_pdf(request, order_id):
         leftMargin=18 * mm,
         topMargin=18 * mm,
         bottomMargin=18 * mm,
-        title=f"Invoice {order.order_id}",
+        title=f"Invoice {invoice_number}",
         author="Shristi",
     )
 
@@ -1765,10 +1850,14 @@ def customer_invoice_pdf(request, order_id):
 
     story = []
 
+    # -----------------------------------------------------
+    # INVOICE HEADER
+    # -----------------------------------------------------
+
     header_data = [
         [
             Paragraph("SHRISTI", brand_style),
-            Paragraph("ORDER INVOICE", invoice_title_style),
+            Paragraph("PRODUCT INVOICE", invoice_title_style),
         ],
         [
             Paragraph(
@@ -1776,24 +1865,40 @@ def customer_invoice_pdf(request, order_id):
                 small_style
             ),
             Paragraph(
-                f"<b>Invoice No:</b> "
-                f"{html_escape('INV-' + order.order_id)}",
+                (
+                    f"<b>Invoice No:</b> "
+                    f"{html_escape(invoice_number)}"
+                ),
                 normal_style
             ),
         ],
         [
             Paragraph(" ", normal_style),
             Paragraph(
-                f"<b>Order No:</b> "
-                f"{html_escape(order.order_id)}",
+                (
+                    f"<b>Order No:</b> "
+                    f"{html_escape(order.order_id)}"
+                ),
                 normal_style
             ),
         ],
         [
             Paragraph(" ", normal_style),
             Paragraph(
-                f"<b>Invoice Date:</b> "
-                f"{order.order_date.strftime('%d %b %Y')}",
+                (
+                    f"<b>Invoice Date:</b> "
+                    f"{order.order_date.strftime('%d %b %Y')}"
+                ),
+                normal_style
+            ),
+        ],
+        [
+            Paragraph(" ", normal_style),
+            Paragraph(
+                (
+                    f"<b>Order Date:</b> "
+                    f"{order.order_date.strftime('%d %b %Y, %I:%M %p')}"
+                ),
                 normal_style
             ),
         ],
@@ -1815,13 +1920,17 @@ def customer_invoice_pdf(request, order_id):
     story.append(header_table)
     story.append(Spacer(1, 10 * mm))
 
+    # -----------------------------------------------------
+    # CUSTOMER DETAILS
+    # -----------------------------------------------------
+
     story.append(
         Paragraph("BILL TO", heading_style)
     )
 
     customer_address = [
         f"<b>{html_escape(order.full_name)}</b>",
-        html_escape(order.address_line),
+        html_escape(order.address_line or ""),
     ]
 
     if order.landmark:
@@ -1848,29 +1957,30 @@ def customer_invoice_pdf(request, order_id):
 
     story.append(Spacer(1, 8 * mm))
 
+    # -----------------------------------------------------
+    # SELECTED PRODUCT ONLY
+    # -----------------------------------------------------
+
     story.append(
-        Paragraph("ORDER ITEMS", heading_style)
+        Paragraph("PRODUCT DETAILS", heading_style)
     )
 
     product_data = [
-        ["Product", "SKU", "Qty", "Unit Price", "Amount"]
-    ]
-
-    for item in order.items.all():
-
-        product_data.append([
+        ["Product", "SKU", "Qty", "Unit Price", "Amount"],
+        [
             Paragraph(
-                html_escape(item.product_name),
+                html_escape(order_item.product_name),
                 normal_style
             ),
             Paragraph(
-                html_escape(item.product_sku or "-"),
+                html_escape(order_item.product_sku or "-"),
                 small_style
             ),
-            str(item.quantity),
-            f"INR {item.selling_price:.2f}",
-            f"INR {item.subtotal:.2f}",
-        ])
+            str(order_item.quantity),
+            f"INR {Decimal(str(order_item.selling_price)):.2f}",
+            f"INR {invoice_data['product_subtotal']:.2f}",
+        ],
+    ]
 
     product_table = Table(
         product_data,
@@ -1968,20 +2078,24 @@ def customer_invoice_pdf(request, order_id):
     story.append(product_table)
     story.append(Spacer(1, 8 * mm))
 
+    # -----------------------------------------------------
+    # INDIVIDUAL PRODUCT PRICE SUMMARY
+    # -----------------------------------------------------
+
     summary_data = [
         [
             "Original Product Total",
-            f"INR {order.original_total:.2f}",
+            f"INR {invoice_data['original_subtotal']:.2f}",
         ],
     ]
 
-    if order.discount_total > 0:
+    if invoice_data["product_discount"] > 0:
         summary_data.append([
             "Product Discount",
-            f"- INR {order.discount_total:.2f}",
+            f"- INR {invoice_data['product_discount']:.2f}",
         ])
 
-    if order.coupon_discount > 0:
+    if invoice_data["coupon_discount"] > 0:
 
         coupon_label = "Coupon Discount"
 
@@ -1992,25 +2106,28 @@ def customer_invoice_pdf(request, order_id):
 
         summary_data.append([
             Paragraph(coupon_label, normal_style),
-            f"- INR {order.coupon_discount:.2f}",
+            f"- INR {invoice_data['coupon_discount']:.2f}",
         ])
 
     summary_data.extend([
         [
             "Product Total",
-            f"INR {order.product_total:.2f}",
+            f"INR {invoice_data['product_subtotal']:.2f}",
         ],
         [
             "Shipping",
             (
                 "FREE"
-                if order.shipping_charge == 0
-                else f"INR {order.shipping_charge:.2f}"
+                if invoice_data["shipping_charge"] == 0
+                else (
+                    f"INR "
+                    f"{invoice_data['shipping_charge']:.2f}"
+                )
             ),
         ],
         [
             "Grand Total",
-            f"INR {order.grand_total:.2f}",
+            f"INR {invoice_data['grand_total']:.2f}",
         ],
     ])
 
@@ -2085,23 +2202,35 @@ def customer_invoice_pdf(request, order_id):
     story.append(summary_table)
     story.append(Spacer(1, 10 * mm))
 
+    # -----------------------------------------------------
+    # PAYMENT DETAILS
+    # -----------------------------------------------------
+
     story.append(
         Paragraph(
-            f"<b>Payment Method:</b> "
-            f"{html_escape(order.get_payment_method_display())}",
+            (
+                f"<b>Payment Method:</b> "
+                f"{html_escape(order.get_payment_method_display())}"
+            ),
             normal_style
         )
     )
 
     story.append(
         Paragraph(
-            f"<b>Payment Status:</b> "
-            f"{html_escape(order.get_payment_status_display())}",
+            (
+                f"<b>Payment Status:</b> "
+                f"{html_escape(order.get_payment_status_display())}"
+            ),
             normal_style
         )
     )
 
     story.append(Spacer(1, 8 * mm))
+
+    # -----------------------------------------------------
+    # FOOTER
+    # -----------------------------------------------------
 
     story.append(
         Paragraph(
@@ -2112,9 +2241,12 @@ def customer_invoice_pdf(request, order_id):
 
     story.append(
         Paragraph(
-            "This invoice reflects the order details and prices "
-            "recorded when the order was placed. "
-            "This document is an order invoice and not a payment receipt.",
+            (
+                "This invoice reflects the details and prices of "
+                "this product recorded when the order was placed. "
+                "This document is an order invoice and not a "
+                "payment receipt."
+            ),
             small_style
         )
     )
@@ -2129,7 +2261,10 @@ def customer_invoice_pdf(request, order_id):
         content_type="application/pdf"
     )
 
-    filename = f"Shristi_Invoice_{order.order_id}.pdf"
+    filename = (
+        f"Shristi_Invoice_{order.order_id}_"
+        f"Item_{order_item.pk}.pdf"
+    )
 
     response["Content-Disposition"] = (
         f'attachment; filename="{filename}"'

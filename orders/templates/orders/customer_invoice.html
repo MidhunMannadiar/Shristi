@@ -1,7 +1,7 @@
 
 {% extends "storefront/base.html" %}
 
-{% block title %}Invoice {{ order.order_id }} | Shristi{% endblock %}
+{% block title %}Invoice {{ invoice_number }} | Shristi{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -24,6 +24,10 @@
     color: #755B46;
     font-size: 13px;
     text-decoration: none;
+}
+
+.invoice-back:hover {
+    color: #49382C;
 }
 
 .invoice-download {
@@ -264,6 +268,10 @@
         padding: 30px 12px 50px;
     }
 
+    .invoice-toolbar {
+        align-items: flex-start;
+    }
+
     .invoice-document {
         padding: 25px 16px;
     }
@@ -296,6 +304,10 @@
 
     .invoice-summary {
         width: 100%;
+    }
+
+    .invoice-payment {
+        padding: 15px;
     }
 }
 
@@ -331,18 +343,19 @@
     <div class="invoice-toolbar">
 
         <a
-            href="{% url 'orders:customer_order_detail' order.order_id %}"
+            href="{% url 'orders:customer_order_item_detail' order.order_id item.pk %}"
             class="invoice-back"
         >
             <i class="fa-solid fa-arrow-left"></i>
-            Back to Order
+            Back to Product Details
         </a>
 
         <a
-            href="{% url 'orders:customer_invoice_pdf' order.order_id %}"
+            href="{% url 'orders:customer_invoice_pdf' order.order_id item.pk %}"
             class="invoice-download"
         >
             <i class="fa-solid fa-download"></i>
+            <i class="fa-solid fa-file-pdf"></i>
             Download PDF
         </a>
 
@@ -366,9 +379,10 @@
 
             <div class="invoice-heading-right">
 
-                <h2>ORDER INVOICE</h2>
+                <h2>PRODUCT INVOICE</h2>
 
                 <div class="invoice-meta">
+
                     <div>
                         <strong>Invoice No:</strong>
                         {{ invoice_number }}
@@ -388,6 +402,7 @@
                         <strong>Order Date:</strong>
                         {{ order.order_date|date:"d M Y, h:i A" }}
                     </div>
+
                 </div>
 
             </div>
@@ -424,11 +439,11 @@
 
         </section>
 
-        <!-- ORDER ITEMS -->
+        <!-- SELECTED PRODUCT -->
 
         <section class="invoice-section">
 
-            <h2 class="invoice-section-title">Order Items</h2>
+            <h2 class="invoice-section-title">Product Details</h2>
 
             <table class="invoice-products">
 
@@ -443,39 +458,29 @@
 
                 <tbody>
 
-                    {% for item in order.items.all %}
+                    <tr>
 
-                        <tr>
+                        <td>
+                            <span class="invoice-product-name">
+                                {{ item.product_name }}
+                            </span>
 
-                            <td>
-                                <span class="invoice-product-name">
-                                    {{ item.product_name }}
-                                </span>
+                            <span class="invoice-product-sku">
+                                SKU: {{ item.product_sku|default:"N/A" }}
+                            </span>
+                        </td>
 
-                                <span class="invoice-product-sku">
-                                    SKU: {{ item.product_sku }}
-                                </span>
-                            </td>
+                        <td>{{ item.quantity }}</td>
 
-                            <td>{{ item.quantity }}</td>
+                        <td class="text-right">
+                            ₹{{ item.selling_price|floatformat:2 }}
+                        </td>
 
-                            <td class="text-right">
-                                ₹{{ item.selling_price|floatformat:2 }}
-                            </td>
+                        <td class="text-right">
+                            ₹{{ invoice_data.product_subtotal|floatformat:2 }}
+                        </td>
 
-                            <td class="text-right">
-                                ₹{{ item.subtotal|floatformat:2 }}
-                            </td>
-
-                        </tr>
-
-                    {% empty %}
-
-                        <tr>
-                            <td colspan="4">No order items found.</td>
-                        </tr>
-
-                    {% endfor %}
+                    </tr>
 
                 </tbody>
 
@@ -490,27 +495,33 @@
             <div class="invoice-summary">
 
                 <div class="invoice-summary-row">
+
                     <span>Original Product Total</span>
 
                     <strong>
-                        ₹{{ order.original_total|floatformat:2 }}
+                        ₹{{ invoice_data.original_subtotal|floatformat:2 }}
                     </strong>
+
                 </div>
 
-                {% if order.discount_total > 0 %}
+                {% if invoice_data.product_discount > 0 %}
+
                     <div class="invoice-summary-row discount">
+
                         <span>Product Discount</span>
 
                         <strong>
-                            - ₹{{ order.discount_total|floatformat:2 }}
+                            - ₹{{ invoice_data.product_discount|floatformat:2 }}
                         </strong>
+
                     </div>
+
                 {% endif %}
 
-                <!-- COUPON DISCOUNT -->
+                {% if invoice_data.coupon_discount > 0 %}
 
-                {% if order.coupon_discount > 0 %}
                     <div class="invoice-summary-row discount">
+
                         <span>
                             Coupon Discount
                             {% if order.coupon_code %}
@@ -519,37 +530,45 @@
                         </span>
 
                         <strong>
-                            - ₹{{ order.coupon_discount|floatformat:2 }}
+                            - ₹{{ invoice_data.coupon_discount|floatformat:2 }}
                         </strong>
+
                     </div>
+
                 {% endif %}
 
                 <div class="invoice-summary-row">
+
                     <span>Product Total</span>
 
                     <strong>
-                        ₹{{ order.product_total|floatformat:2 }}
+                        ₹{{ invoice_data.product_subtotal|floatformat:2 }}
                     </strong>
+
                 </div>
 
                 <div class="invoice-summary-row">
+
                     <span>Shipping</span>
 
                     <strong>
-                        {% if order.shipping_charge == 0 %}
+                        {% if invoice_data.shipping_charge == 0 %}
                             FREE
                         {% else %}
-                            ₹{{ order.shipping_charge|floatformat:2 }}
+                            ₹{{ invoice_data.shipping_charge|floatformat:2 }}
                         {% endif %}
                     </strong>
+
                 </div>
 
                 <div class="invoice-summary-row grand">
+
                     <span>Grand Total</span>
 
                     <strong>
-                        ₹{{ order.grand_total|floatformat:2 }}
+                        ₹{{ invoice_data.grand_total|floatformat:2 }}
                     </strong>
+
                 </div>
 
             </div>
@@ -565,19 +584,23 @@
             </h2>
 
             <div class="invoice-payment-row">
+
                 <span>Payment Method</span>
 
                 <strong>
                     {{ order.get_payment_method_display }}
                 </strong>
+
             </div>
 
             <div class="invoice-payment-row">
+
                 <span>Payment Status</span>
 
                 <strong>
                     {{ order.get_payment_status_display }}
                 </strong>
+
             </div>
 
         </section>
@@ -590,7 +613,7 @@
                 Thank you for shopping with Shristi.
             </strong>
 
-            This invoice reflects the order details and prices
+            This invoice reflects the details and prices of this product
             recorded when the order was placed.
 
             <br>

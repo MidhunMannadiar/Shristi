@@ -509,15 +509,16 @@
 
         <div class="success-actions">
 
-            <a href="{% url 'customer_orders:order_detail' order.order_id %}"
+            <!-- <a href="{% url 'customer_orders:order_detail' order.order_id %}"
                class="success-link">
                 View Order
                 <i class="fa-solid fa-arrow-right"></i>
-            </a>
+            </a> -->
 
             <a href="{% url 'customer_orders:my_orders' %}"
-               class="success-link secondary">
+               class="success-link">
                 My Orders
+                <i class="fa-solid fa-arrow-right"></i>
             </a>
 
             <a href="{% url 'storefront:home' %}"

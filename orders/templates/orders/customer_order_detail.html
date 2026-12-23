@@ -560,7 +560,7 @@
             <div class="customer-order-invoice-actions">
 
                 <a
-                    href="{% url 'orders:customer_invoice_preview' order.order_id %}"
+                    href="{% url 'orders:customer_invoice_preview' order.order_id item.pk %}
                     class="customer-order-invoice-btn"
                 >
                     <i class="fa-regular fa-eye"></i>
